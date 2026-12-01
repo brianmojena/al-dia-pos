@@ -104,32 +104,40 @@ function foreignFields(body) {
  * (`cup_amount`, que se guarda ya redondeado para que el arqueo y el Excel
  * sumen lo mismo) y gana los billetes. Como la venta en divisa, queda cubierta
  * por el arqueo de la caja que la hizo.
+ *
+ * Venta de divisa (`kind === 'venta'`): la tienda entrega billetes y recibe
+ * pesos. Son exactamente los signos contrarios: la gaveta gana `cup_amount` y
+ * pierde los billetes. Cualquier otro valor (filas viejas incluidas) es compra.
  */
 function purchaseSplit(purchase) {
   const amount = round2(purchase.foreign_amount);
+  const sign = purchase.kind === 'venta' ? -1 : 1;
   return {
-    cash: -round2(purchase.cup_amount),
+    cash: -sign * round2(purchase.cup_amount),
     transfer: 0,
-    usd: purchase.foreign_currency === 'USD' ? amount : 0,
-    eur: purchase.foreign_currency === 'EUR' ? amount : 0,
+    usd: purchase.foreign_currency === 'USD' ? sign * amount : 0,
+    eur: purchase.foreign_currency === 'EUR' ? sign * amount : 0,
   };
 }
 
-// Valida y normaliza el cuerpo de una compra de divisa, o lanza con un mensaje
-// para el cajero. `cup_amount` lo calcula el servidor: no se acepta el del cliente.
+// Valida y normaliza el cuerpo de una compra o venta de divisa, o lanza con un
+// mensaje para el cajero. `cup_amount` lo calcula el servidor: no se acepta el del cliente.
 function purchaseFields(body) {
+  const kind = body.kind ?? 'compra';
+  if (kind !== 'compra' && kind !== 'venta') throw new Error('Tipo inválido: compra o venta');
   const currency = body.foreign_currency;
   if (!CURRENCIES.includes(currency)) throw new Error('Moneda inválida: solo USD o EUR');
   const amount = Number(body.foreign_amount);
   if (body.foreign_amount == null || !Number.isFinite(amount) || round2(amount) <= 0) {
-    throw new Error('Falta cuántos dólares o euros se compran');
+    throw new Error(kind === 'venta' ? 'Falta cuántos dólares o euros se venden' : 'Falta cuántos dólares o euros se compran');
   }
   const rate = Number(body.exchange_rate);
   if (body.exchange_rate == null || !Number.isFinite(rate) || rate <= 0) {
-    throw new Error('Falta la tasa de la compra');
+    throw new Error(kind === 'venta' ? 'Falta la tasa de la venta' : 'Falta la tasa de la compra');
   }
   const shopRate = body.shop_rate == null ? null : Number(body.shop_rate);
   return {
+    kind,
     foreign_currency: currency,
     foreign_amount: round2(amount),
     exchange_rate: rate,

@@ -24,10 +24,10 @@ function run(item) {
     case 'mixedPayload': return mixedPayload(x.total, x.transfer)
     case 'withdrawalSplit': return withdrawalSplit({ method: x.method, amount: x.amount, voided_at: x.voided ? 'voided' : null })
     case 'withdrawalFields': return serverPayment.withdrawalFields({ method: x.method, amount: x.amount, note: x.note })
-    case 'purchaseSplit': return purchaseSplit({ foreign_currency: x.currency, foreign_amount: x.foreignAmount, cup_amount: x.cupAmount })
+    case 'purchaseSplit': return purchaseSplit({ kind: x.kind, foreign_currency: x.currency, foreign_amount: x.foreignAmount, cup_amount: x.cupAmount })
     case 'purchaseCup': return serverPayment.purchaseFields({ foreign_currency: 'USD', foreign_amount: x.amount, exchange_rate: x.rate }).cup_amount
     case 'foreignFields': return serverPayment.foreignFields({ payment_method: x.method, foreign_currency: x.currency, foreign_amount: x.amount, exchange_rate: x.rate, shop_rate: x.shopRate })
-    case 'purchaseFields': return serverPayment.purchaseFields({ foreign_currency: x.currency, foreign_amount: x.amount, exchange_rate: x.rate, shop_rate: x.shopRate })
+    case 'purchaseFields': return serverPayment.purchaseFields({ kind: x.kind, foreign_currency: x.currency, foreign_amount: x.amount, exchange_rate: x.rate, shop_rate: x.shopRate })
     case 'parseCupCents': return parseCupCents(x.value)
     case 'cashPaymentBreakdown': return cashPaymentBreakdown(x.total, x.received)
     case 'offShopRate': return offShopRate({ payment_method: x.method, exchange_rate: x.rate, shop_rate: x.shopRate })
@@ -50,7 +50,7 @@ for (const item of cases) {
         assert.deepEqual(serverPayment.paymentSplit({ total: x.total, payment_method: x.method, transfer_amount: x.transferAmount, foreign_currency: x.currency, foreign_amount: x.foreignAmount, exchange_rate: x.rate }), expected, 'server paymentSplit parity')
       }
       if (item.op === 'purchaseSplit') {
-        assert.deepEqual(serverPayment.purchaseSplit({ foreign_currency: x.currency, foreign_amount: x.foreignAmount, cup_amount: x.cupAmount }), expected, 'server purchaseSplit parity')
+        assert.deepEqual(serverPayment.purchaseSplit({ kind: x.kind, foreign_currency: x.currency, foreign_amount: x.foreignAmount, cup_amount: x.cupAmount }), expected, 'server purchaseSplit parity')
       }
       if (item.op === 'purchaseCup') assert.equal(clientPurchaseCup(x.amount, x.rate), expected, 'client purchaseCup parity')
       if (item.op === 'withdrawalSplit') {

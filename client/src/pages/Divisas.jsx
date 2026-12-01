@@ -12,22 +12,23 @@ import { purchaseCup, offShopPurchase, fmtForeign } from '../lib/payment'
 const fmt = (n) => '$ ' + new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(n || 0)
 
 /**
- * Compra de dólares o euros.
+ * Compra o venta de dólares o euros.
  *
- * La tienda le compra billetes a alguien y le paga en pesos de la gaveta: el
- * sistema resta esos pesos del efectivo y suma los billetes de esa moneda, y
- * el arqueo de la caja los espera así. La tasa arranca en la de este aparato
- * (o la de la tienda) y se puede cambiar en el momento; el cambio vale solo
- * para esta compra, porque lo normal es comprar a otra tasa que a la que se
- * cobra y no hay que mover la tasa de las ventas.
+ * Compra: la tienda le compra billetes a alguien y le paga en pesos de la
+ * gaveta. Venta: la tienda entrega billetes y cobra en pesos. El sistema suma
+ * o resta cada cosa y el arqueo de la caja lo espera así. La tasa arranca en la
+ * de este aparato (o la de la tienda) y se puede cambiar en el momento; el
+ * cambio vale solo para esta operación, porque lo normal es operar a otra tasa
+ * que a la que se cobra y no hay que mover la tasa de las ventas.
  *
- * Cualquier cuenta puede comprar. El historial es del dueño: un cajero solo
+ * Cualquier cuenta puede registrar. El historial es del dueño: un cajero solo
  * ve la confirmación de lo que acaba de registrar.
  */
 export default function Divisas() {
   const { user } = useAuth()
   const isOwner = user?.role !== 'cajero'
   const rates = useExchangeRates(user)
+  const [kind, setKind] = useState('compra')
   const [currency, setCurrency] = useState(() => (rates.USD.rate == null && rates.EUR.rate != null ? 'EUR' : 'USD'))
   const [amount, setAmount] = useState('')
   const [rateDraft, setRateDraft] = useState(null) // null = la tasa del aparato o la tienda
@@ -37,9 +38,12 @@ export default function Divisas() {
   const [done, setDone] = useState(null)
   const [recent, setRecent] = useState([])
   // Se mantiene entre reintentos para que el servidor reconozca el reintento y
-  // no registre dos compras iguales.
+  // no registre dos operaciones iguales.
   const purchaseIdRef = useRef(null)
 
+  const venta = kind === 'venta'
+  const verbo = venta ? 'Vender' : 'Comprar'
+  const word = venta ? 'venta' : 'compra'
   const current = rates[currency]
   const rate = rateDraft == null ? current.rate : Number(rateDraft)
   const validRate = Number.isFinite(rate) && rate > 0
@@ -55,19 +59,30 @@ export default function Divisas() {
       const res = await apiFetch(`/api/currency-purchases?date=${today}`)
       const data = await res.json()
       if (res.ok && Array.isArray(data)) setRecent(data)
-    } catch { /* el historial es un extra: sin él la compra sigue funcionando */ }
+    } catch { /* el historial es un extra: sin él la operación sigue funcionando */ }
   }
   useEffect(() => { load() }, [])
   useLocalRefresh(load)
 
-  const switchCurrency = (next) => {
-    if (next === currency) return
-    setCurrency(next)
+  // Otra operación: el reintento de la anterior no sirve (tiene otro id).
+  const resetOperation = () => {
     setAmount('')
     setRateDraft(null)
     setEditingRate(false)
     purchaseIdRef.current = null
     setError('')
+  }
+
+  const switchCurrency = (next) => {
+    if (next === currency) return
+    setCurrency(next)
+    resetOperation()
+  }
+
+  const switchKind = (next) => {
+    if (next === kind) return
+    setKind(next)
+    resetOperation()
   }
 
   const startEditingRate = () => {
@@ -85,6 +100,7 @@ export default function Divisas() {
         method: 'POST',
         body: JSON.stringify({
           client_purchase_id: purchaseIdRef.current,
+          kind,
           foreign_currency: currency,
           foreign_amount: Math.round(typed * 100) / 100,
           exchange_rate: rate,
@@ -94,17 +110,17 @@ export default function Divisas() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setError(data.error || 'No se pudo registrar la compra. Intenta de nuevo.')
+        setError(data.error || `No se pudo registrar la ${word}. Intenta de nuevo.`)
         return
       }
       purchaseIdRef.current = null
-      setDone({ currency, amount: Math.round(typed * 100) / 100, rate, cup, pending: !!data.pending })
+      setDone({ kind, currency, amount: Math.round(typed * 100) / 100, rate, cup, pending: !!data.pending })
       setAmount('')
       setRateDraft(null)
       setEditingRate(false)
       await load()
     } catch (err) {
-      setError(err.message || 'No se pudo guardar la compra. Vuelve a intentar.')
+      setError(err.message || `No se pudo guardar la ${word}. Vuelve a intentar.`)
     } finally {
       setSubmitting(false)
     }
@@ -119,8 +135,10 @@ export default function Divisas() {
           <ArrowLeftRight size={20} />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Comprar divisas</h2>
-          <p className="text-xs text-gray-500">Pagas en pesos de la caja y se suman los billetes</p>
+          <h2 className="text-xl font-bold text-gray-900">{verbo} divisas</h2>
+          <p className="text-xs text-gray-500">
+            {venta ? 'Cobras en pesos y salen billetes de la caja' : 'Pagas en pesos de la caja y se suman los billetes'}
+          </p>
         </div>
       </div>
 
@@ -129,9 +147,13 @@ export default function Divisas() {
           <Check size={20} className="text-green-600 mt-0.5 flex-shrink-0" />
           <div className="text-sm text-green-800">
             <p className="font-bold">
-              Compraste {fmtForeign(done.amount)} {done.currency} a {fmt(done.rate)}
+              {done.kind === 'venta' ? 'Vendiste' : 'Compraste'} {fmtForeign(done.amount)} {done.currency} a {fmt(done.rate)}
             </p>
-            <p>Saliron {fmt(done.cup)} de la caja y entraron {fmtForeign(done.amount)} {done.currency}.</p>
+            <p>
+              {done.kind === 'venta'
+                ? `Entraron ${fmt(done.cup)} a la caja y salieron ${fmtForeign(done.amount)} ${done.currency}.`
+                : `Saliron ${fmt(done.cup)} de la caja y entraron ${fmtForeign(done.amount)} ${done.currency}.`}
+            </p>
             {done.pending && (
               <p className="flex items-center gap-1 text-xs text-green-700 mt-1">
                 <CloudOff size={12} /> Guardada; se sube cuando haya conexión.
@@ -142,6 +164,22 @@ export default function Divisas() {
       )}
 
       <div className="bg-white rounded-2xl shadow-sm p-4">
+        <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-4">
+          {[['compra', 'Comprar'], ['venta', 'Vender']].map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={kind === k}
+              onClick={() => switchKind(k)}
+              className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                kind === k ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         <div className="grid grid-cols-2 gap-2 mb-4">
           {['USD', 'EUR'].map((c) => (
             <button
@@ -166,7 +204,7 @@ export default function Divisas() {
                 value={rateDraft ?? ''}
                 onChange={(e) => setRateDraft(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && validRate) setEditingRate(false) }}
-                placeholder="A cuánto lo compras"
+                placeholder={venta ? 'A cuánto lo vendes' : 'A cuánto lo compras'}
                 className="flex-1 min-w-0 px-2 py-1 text-base font-bold rounded-lg border border-amber-200 focus:outline-none focus:ring-2 focus:ring-amber-300"
               />
               <span className="text-sm text-amber-800 flex-shrink-0">CUP</span>
@@ -181,25 +219,25 @@ export default function Divisas() {
               type="button"
               onClick={startEditingRate}
               className="w-full flex items-center justify-between text-sm"
-              title="Toca para cambiar la tasa de esta compra"
+              title={`Toca para cambiar la tasa de esta ${word}`}
             >
               <span className="font-semibold text-amber-800">1 {currency} = {fmt(rate)}</span>
               <span className="flex items-center gap-1 text-xs text-amber-700">
-                {rateDraft != null ? 'tasa de esta compra' : current.source === 'device' ? 'tasa de este aparato' : 'tasa de la tienda'} <Pencil size={12} />
+                {rateDraft != null ? `tasa de esta ${word}` : current.source === 'device' ? 'tasa de este aparato' : 'tasa de la tienda'} <Pencil size={12} />
               </span>
             </button>
           )}
           {differs && (
             <p className="text-[11px] text-orange-700 mt-1.5">
-              La tienda tiene {fmt(current.shopRate)}. El dueño verá que compraste a otra tasa.
+              La tienda tiene {fmt(current.shopRate)}. El dueño verá que {venta ? 'vendiste' : 'compraste'} a otra tasa.
             </p>
           )}
           {current.shopRate == null && (
-            <p className="text-[11px] text-amber-700 mt-1.5">La tienda no tiene tasa puesta: escribe a cuánto compras.</p>
+            <p className="text-[11px] text-amber-700 mt-1.5">La tienda no tiene tasa puesta: escribe a cuánto {venta ? 'vendes' : 'compras'}.</p>
           )}
         </div>
 
-        <label className="text-xs font-semibold text-gray-500 block mb-1">¿Cuántos {currency} compras?</label>
+        <label className="text-xs font-semibold text-gray-500 block mb-1">¿Cuántos {currency} {venta ? 'vendes' : 'compras'}?</label>
         <input
           type="number" inputMode="decimal" min="0" step="any"
           autoFocus={!editingRate && !noRate}
@@ -213,7 +251,7 @@ export default function Divisas() {
         <div className="mt-3 min-h-[44px]">
           {validAmount && validRate && (
             <div className="flex justify-between items-center bg-blue-50 rounded-xl px-4 py-2.5">
-              <span className="text-sm font-semibold text-blue-800">Pagas, en pesos</span>
+              <span className="text-sm font-semibold text-blue-800">{venta ? 'Cobras, en pesos' : 'Pagas, en pesos'}</span>
               <span className="text-xl font-bold text-[#007AFF]">{fmt(cup)}</span>
             </div>
           )}
@@ -232,36 +270,41 @@ export default function Divisas() {
         >
           {submitting ? 'Guardando…'
             : !validRate ? 'Escribe la tasa'
-            : !validAmount ? `Escribe cuántos ${currency} compras`
-            : `Comprar ${fmtForeign(typed)} ${currency} por ${fmt(cup)}`}
+            : !validAmount ? `Escribe cuántos ${currency} ${venta ? 'vendes' : 'compras'}`
+            : `${verbo} ${fmtForeign(typed)} ${currency} por ${fmt(cup)}`}
         </button>
       </div>
 
       {isOwner && (
         <div className="mt-6">
-          <h3 className="text-sm font-bold text-gray-700 mb-2">Compras de hoy</h3>
+          <h3 className="text-sm font-bold text-gray-700 mb-2">Compras y ventas de hoy</h3>
           {recent.length === 0 ? (
-            <p className="text-sm text-gray-400 bg-white rounded-2xl px-4 py-5 text-center">Todavía no hay compras hoy.</p>
+            <p className="text-sm text-gray-400 bg-white rounded-2xl px-4 py-5 text-center">Todavía no hay compras ni ventas hoy.</p>
           ) : (
             <div className="bg-white rounded-2xl shadow-sm divide-y divide-gray-50">
-              {recent.map((p) => (
-                <div key={p.id} className="px-4 py-3 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-gray-900">
-                      {fmtForeign(p.foreign_amount)} {p.foreign_currency} a {fmt(p.exchange_rate)}
-                    </p>
-                    <p className="text-xs text-gray-400 truncate">
-                      {formatDateTime(p.created_at)} · {accountLabel(p.account_email)}
-                    </p>
-                    {offShopPurchase(p) && (
-                      <p className="text-[11px] text-orange-600 flex items-center gap-1">
-                        <AlertTriangle size={11} /> La tienda tenía {fmt(p.shop_rate)}
+              {recent.map((p) => {
+                const esVenta = p.kind === 'venta'
+                return (
+                  <div key={p.id} className="px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-gray-900">
+                        {esVenta ? 'Venta' : 'Compra'}: {fmtForeign(p.foreign_amount)} {p.foreign_currency} a {fmt(p.exchange_rate)}
                       </p>
-                    )}
+                      <p className="text-xs text-gray-400 truncate">
+                        {formatDateTime(p.created_at)} · {accountLabel(p.account_email)}
+                      </p>
+                      {offShopPurchase(p) && (
+                        <p className="text-[11px] text-orange-600 flex items-center gap-1">
+                          <AlertTriangle size={11} /> La tienda tenía {fmt(p.shop_rate)}
+                        </p>
+                      )}
+                    </div>
+                    <span className={`text-sm font-bold flex-shrink-0 ${esVenta ? 'text-green-600' : 'text-red-600'}`}>
+                      {esVenta ? '+' : '−'} {fmt(p.cup_amount)}
+                    </span>
                   </div>
-                  <span className="text-sm font-bold text-red-600 flex-shrink-0">− {fmt(p.cup_amount)}</span>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>

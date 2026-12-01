@@ -131,7 +131,7 @@ async function correctCashClose(db, { userId, closeId, body, account, op = null 
            FROM sales WHERE user_id = ? AND cash_close_id = ?`,
         [userId, close.id]);
       const purchases = await run(tx,
-        `SELECT foreign_currency, foreign_amount, cup_amount
+        `SELECT kind, foreign_currency, foreign_amount, cup_amount
            FROM currency_purchases WHERE user_id = ? AND cash_close_id = ?`,
         [userId, close.id]);
       const withdrawals = await run(tx,

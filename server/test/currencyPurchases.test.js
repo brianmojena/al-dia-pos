@@ -122,4 +122,57 @@ test('compra de divisa', async (t) => {
     assert.equal(delta.body.currency_purchases.length, 1);
     assert.equal(delta.body.cursors.purchase, delta.body.currency_purchases[0].id);
   });
+
+  await t.test('una venta de divisa guarda su tipo; sin tipo o con null, la fila es compra', async () => {
+    const token = await registerUser(ctx.api);
+    const venta = await comprar(token, { kind: 'venta', foreign_currency: 'USD', foreign_amount: 100, exchange_rate: 310 });
+    assert.equal(venta.status, 201);
+    assert.equal(venta.body.kind, 'venta');
+    assert.equal(Number(venta.body.cup_amount), 31000);
+    assert.equal((await comprar(token, { foreign_currency: 'USD', foreign_amount: 10, exchange_rate: 350 })).body.kind, 'compra');
+    assert.equal((await comprar(token, { kind: null, foreign_currency: 'EUR', foreign_amount: 5, exchange_rate: 380 })).body.kind, 'compra');
+  });
+
+  await t.test('rechaza un tipo que no es compra ni venta', async () => {
+    const token = await registerUser(ctx.api);
+    const res = await comprar(token, { kind: 'prestamo', foreign_currency: 'USD', foreign_amount: 10, exchange_rate: 350 });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error, 'Tipo inválido: compra o venta');
+  });
+
+  await t.test('el arqueo recibe los pesos de una venta de divisa y entrega los billetes', async () => {
+    const token = await registerUser(ctx.api);
+    await comprar(token, { kind: 'venta', foreign_currency: 'USD', foreign_amount: 100, exchange_rate: 310 });
+    const cierre = await ctx.api('POST', '/api/cash-closes', {
+      token, body: { register_id: 'web', opening_float: 5000, counted_cash: 36000, counted_usd: 0, counted_eur: 0 },
+    });
+    assert.equal(cierre.status, 201);
+    assert.equal(Number(cierre.body.expected_cash), 5000 + 31000);
+    assert.equal(Number(cierre.body.expected_usd), -100);
+  });
+
+  await t.test('una compra y una venta de la misma moneda se compensan en el arqueo', async () => {
+    const token = await registerUser(ctx.api);
+    await comprar(token, { foreign_currency: 'USD', foreign_amount: 100, exchange_rate: 300 });
+    await comprar(token, { kind: 'venta', foreign_currency: 'USD', foreign_amount: 100, exchange_rate: 310 });
+    const cierre = await ctx.api('POST', '/api/cash-closes', {
+      token, body: { register_id: 'web', opening_float: 5000, counted_cash: 6000, counted_usd: 0, counted_eur: 0 },
+    });
+    assert.equal(cierre.status, 201);
+    assert.equal(Number(cierre.body.expected_usd), 0);
+    assert.equal(Number(cierre.body.expected_cash), 5000 - 30000 + 31000);
+  });
+
+  await t.test('el cajero registra una venta, la descarga offline trae su tipo, y el historial sigue cerrado', async () => {
+    const owner = await registerUser(ctx.api);
+    const { token: cashier } = await createCashier(ctx.api, owner);
+    const res = await comprar(cashier, { kind: 'venta', foreign_currency: 'EUR', foreign_amount: 10, exchange_rate: 380 });
+    assert.equal(res.status, 201);
+    assert.equal(res.body.kind, 'venta');
+    const snapshot = await ctx.api('GET', '/api/sync/snapshot', { token: cashier });
+    assert.equal(snapshot.body.currency_purchases[0].kind, 'venta');
+    const paginated = await ctx.api('GET', '/api/sync/snapshot?limit=50', { token: cashier });
+    assert.equal(paginated.body.currency_purchases.find((p) => p.id === res.body.id).kind, 'venta');
+    assert.equal((await ctx.api('GET', '/api/currency-purchases', { token: cashier })).status, 403);
+  });
 });
