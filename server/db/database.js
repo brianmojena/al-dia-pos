@@ -709,6 +709,21 @@ async function initDb() {
       ON expenses(user_id, client_expense_id) WHERE client_expense_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_expenses_user ON expenses(user_id, created_at);
 
+    -- Foto congelada de un período contable; no cambia al anular gastos después.
+    CREATE TABLE IF NOT EXISTS accounting_closes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      period_type TEXT NOT NULL,
+      period_start TEXT NOT NULL,
+      period_end TEXT NOT NULL,
+      snapshot TEXT NOT NULL,
+      closed_by_email TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (user_id, period_type, period_start),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_accounting_closes_user ON accounting_closes(user_id, period_start);
+
     -- El slug público es único entre tiendas (índice parcial: NULL = sin
     -- configurar, lo tienen todas las que nunca abrieron la tienda online).
     CREATE UNIQUE INDEX IF NOT EXISTS idx_users_catalog_slug

@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext'
 import { planOf } from '../lib/plans'
 import { shiftMonth, monthLabel, dayLabel } from '../lib/months'
 import { newId } from '../lib/newId'
-import { formatTime } from '../lib/dates'
+import { formatTime, formatDateTime } from '../lib/dates'
 import { validateExpense } from '../lib/accountingValidation'
 import { WITHDRAWAL_KINDS, WITHDRAWAL_KIND_LABELS, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from '../lib/payment.js'
 import { accountingCsv } from '../lib/offlineExport.js'
@@ -305,6 +305,320 @@ export function YearView({ year, months, totals, loading, error, onRetry, onPick
   )
 }
 
+// Descarga un blob como archivo (Excel o CSV). Se usa desde el mes y desde los cierres.
+const saveBlob = (blob, filename) => {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+const CONEXION = 'Los cierres necesitan conexión.'
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+
+// 'Noviembre' a partir de '2026-11-17'. Solo se corta el texto: nada de new Date(texto).
+const monthName = (date) => monthLabel(date.slice(0, 7)).split(' ')[0]
+
+// Una semana que cruza de mes: '28 de noviembre al 4 de diciembre' / '28 nov–4 dic'.
+const weekDays = (start, end) => {
+  const d1 = Number(start.slice(8, 10))
+  const d2 = Number(end.slice(8, 10))
+  const m1 = monthName(start)
+  const m2 = monthName(end)
+  const same = m1 === m2
+  return {
+    long: same ? `${d1} al ${d2} de ${m2}` : `${d1} de ${m1} al ${d2} de ${m2}`,
+    // Las abreviaturas de mes son sus tres primeras letras: ene, feb, mar, … nov, dic.
+    short: same ? `${d1}–${d2} ${m2.slice(0, 3)}` : `${d1} ${m1.slice(0, 3)}–${d2} ${m2.slice(0, 3)}`,
+  }
+}
+
+const closeLabel = (c) => (
+  c.period_type === 'week' ? `Semana ${weekDays(c.period_start, c.period_end).short}` : cap(monthLabel(c.period_start))
+)
+
+// Sin red no se llama a la API: el error técnico ("Failed to fetch") no le dice nada al dueño.
+const cierresFetch = (path, options) => (
+  navigator.onLine === false ? Promise.resolve(null) : apiFetch(path, options).catch(() => null)
+)
+
+// Lo que falta cerrar. Cada botón entrega {period_type, period_start, text} para la confirmación.
+export function PendingCard({ pending, onPick }) {
+  const week = pending?.week
+  const month = pending?.month
+  const weekText = week && `Cerrar semana del ${weekDays(week.start, week.end).long}`
+  const monthText = month && `Cerrar ${monthLabel(month)}`
+  return (
+    <div className="bg-white rounded-2xl shadow-sm p-5 mb-6">
+      <p className="text-[11px] text-gray-400 uppercase tracking-wide mb-3 font-semibold">Pendientes de cerrar</p>
+      {!weekText && !monthText && (
+        <p className="text-sm text-gray-600">Todo al día: no tienes semanas ni meses pendientes.</p>
+      )}
+      <div className="space-y-2">
+        {weekText && (
+          <button
+            type="button"
+            onClick={() => onPick({ period_type: 'week', period_start: week.start, text: weekText })}
+            className="w-full bg-[#007AFF] text-white font-semibold text-sm py-3 rounded-2xl hover:bg-blue-600 active:scale-[0.99] transition-all"
+          >
+            {weekText}
+          </button>
+        )}
+        {monthText && (
+          <button
+            type="button"
+            onClick={() => onPick({ period_type: 'month', period_start: month, text: monthText })}
+            className="w-full bg-[#007AFF] text-white font-semibold text-sm py-3 rounded-2xl hover:bg-blue-600 active:scale-[0.99] transition-all"
+          >
+            {monthText}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// Detalle de un cierre desplegado: los días de la foto, quién cerró y, si cambió, lo que daría hoy.
+function CierreDetail({ detail, downloading, onDownload, close }) {
+  if (!detail || detail.loading) {
+    return (
+      <div className="flex items-center justify-center py-6">
+        <div className="w-6 h-6 border-2 border-[#007AFF] border-t-transparent rounded-full animate-spin" />
+      </div>
+    )
+  }
+  if (detail.error) return <p className="px-5 pb-4 text-sm text-red-600">{detail.error}</p>
+
+  const d = detail.data
+  return (
+    <div className="px-5 pb-4 space-y-3">
+      <p className="text-xs text-gray-500">{`Cerrado por ${d.closed_by_email} · ${formatDateTime(d.created_at)}`}</p>
+      {d.changed === true && (
+        <div className="bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-xs text-amber-800">
+          {`Hubo cambios después de este cierre. Hoy las cifras darían: ingresos ${fmt(d.live.income)}, gastos ${fmt(d.live.expenses_cup)}, resultado ${fmt(d.live.result_cup)}. El cierre conserva las cifras originales.`}
+        </div>
+      )}
+      <p className="text-[11px] text-gray-400 uppercase tracking-wide font-semibold">Por día</p>
+      <div className="rounded-xl border border-gray-100">
+        {d.snapshot.days.map((day) => (
+          <div key={day.date} className="grid grid-cols-4 gap-2 px-4 py-2 text-xs border-b border-gray-100 last:border-b-0">
+            <span className="font-semibold text-gray-900 capitalize">{dayLabel(day.date)}</span>
+            <span className="text-right text-gray-800 tabular-nums">{fmt(day.income)}</span>
+            <span className="text-right text-gray-800 tabular-nums">{fmt(day.expenses_cup)}</span>
+            <span className={`text-right font-semibold tabular-nums ${day.result_cup >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+              {fmt(day.result_cup)}
+            </span>
+          </div>
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={() => onDownload(close)}
+        disabled={downloading}
+        className="w-full flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-700 font-semibold text-sm py-3 rounded-2xl hover:bg-gray-50 transition-colors disabled:opacity-50"
+      >
+        <Download size={16} />
+        {downloading ? 'Generando...' : 'Descargar Excel'}
+      </button>
+    </div>
+  )
+}
+
+// Cierres anteriores, más recientes primero. Tocar una fila la despliega; el estado
+// lo lleva CierresView, así esta tabla solo pinta lo que le pasen.
+export function CierreRows({ closes, openId, details, downloadingId, onToggle, onDownload }) {
+  return (
+    <div className="bg-white rounded-2xl shadow-sm overflow-hidden mb-6">
+      {closes.length === 0 ? (
+        <p className="px-5 py-6 text-sm text-gray-500">Todavía no has hecho ningún cierre.</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-4 gap-2 px-5 py-3 border-b border-gray-100 text-[11px] text-gray-400 uppercase tracking-wide font-semibold">
+            <span>Cierre</span>
+            <span className="text-right">Ingresos</span>
+            <span className="text-right">Gastos</span>
+            <span className="text-right">Resultado</span>
+          </div>
+          {closes.map((c) => {
+            const open = openId === c.id
+            return (
+              <div key={c.id} className="border-b border-gray-100 last:border-b-0">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => onToggle(c.id)}
+                  className="w-full grid grid-cols-4 gap-2 px-5 py-3 text-sm text-left hover:bg-gray-50 transition-colors"
+                >
+                  <span className="font-semibold text-gray-900">{closeLabel(c)}</span>
+                  <span className="text-right text-gray-800 tabular-nums">{fmt(c.totals.income)}</span>
+                  <span className="text-right text-gray-800 tabular-nums">{fmt(c.totals.expenses_cup)}</span>
+                  <span className={`text-right font-semibold tabular-nums ${c.totals.result_cup >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {fmt(c.totals.result_cup)}
+                  </span>
+                </button>
+                {open && (
+                  <CierreDetail
+                    close={c}
+                    detail={details[c.id]}
+                    downloading={downloadingId === c.id}
+                    onDownload={onDownload}
+                  />
+                )}
+              </div>
+            )
+          })}
+        </>
+      )}
+    </div>
+  )
+}
+
+// Cierres semanal y mensual: una foto de las cifras que no cambia aunque después se edite algo.
+// Solo con conexión, así que no pasa por la cola offline.
+export function CierresView() {
+  const [list, setList] = useState(null) // { closes, pending }
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [pick, setPick] = useState(null) // período que se está por cerrar
+  const [closing, setClosing] = useState(false)
+  const [closeError, setCloseError] = useState('')
+  const [openId, setOpenId] = useState(null)
+  const [details, setDetails] = useState({}) // id -> { loading } | { error } | { data }
+  const [downloadingId, setDownloadingId] = useState(null)
+  const [downloadError, setDownloadError] = useState('')
+
+  const loadList = () => {
+    setLoading(true)
+    setError('')
+    cierresFetch('/api/accounting/closes')
+      .then(async (res) => {
+        if (!res?.ok) throw new Error(CONEXION)
+        setList(await res.json())
+      })
+      .catch(() => setError(CONEXION))
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    loadList()
+  }, [])
+
+  const confirmClose = async () => {
+    setClosing(true)
+    setCloseError('')
+    try {
+      const res = await cierresFetch('/api/accounting/closes', {
+        method: 'POST',
+        body: JSON.stringify({ period_type: pick.period_type, period_start: pick.period_start }),
+      })
+      if (!res) throw new Error(CONEXION)
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'No se pudo hacer el cierre.')
+      setPick(null)
+      loadList()
+    } catch (err) {
+      setCloseError(err.message)
+    } finally {
+      setClosing(false)
+    }
+  }
+
+  // Se pide el detalle una sola vez; si falló, volver a tocar la fila lo reintenta.
+  const toggleRow = (id) => {
+    if (openId === id) return setOpenId(null)
+    setOpenId(id)
+    if (details[id] && !details[id].error) return
+    setDetails((d) => ({ ...d, [id]: { loading: true } }))
+    cierresFetch(`/api/accounting/closes/${id}`)
+      .then(async (res) => {
+        if (!res?.ok) throw new Error(CONEXION)
+        const data = await res.json()
+        setDetails((d) => ({ ...d, [id]: { data } }))
+      })
+      .catch(() => setDetails((d) => ({ ...d, [id]: { error: CONEXION } })))
+  }
+
+  const downloadCierre = (close) => {
+    setDownloadingId(close.id)
+    setDownloadError('')
+    cierresFetch(`/api/accounting/closes/${close.id}/export`)
+      .then(async (res) => {
+        if (!res?.ok) throw new Error(CONEXION)
+        const kind = close.period_type === 'week' ? 'semana' : 'mes'
+        saveBlob(await res.blob(), `cierre-${kind}-${close.period_start}.xlsx`)
+      })
+      .catch(() => setDownloadError(CONEXION))
+      .finally(() => setDownloadingId(null))
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <div className="w-8 h-8 border-2 border-[#007AFF] border-t-transparent rounded-full animate-spin" />
+      </div>
+    )
+  }
+  if (error) {
+    return (
+      <div className="bg-white rounded-2xl py-12 text-center text-gray-400 shadow-sm px-6 mb-6">
+        <WifiOff size={32} className="mx-auto mb-3 opacity-30" />
+        <p className="text-sm text-gray-500 mb-3">{error}</p>
+        <button onClick={loadList} className="text-sm font-semibold text-[#007AFF]">Reintentar</button>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <PendingCard pending={list.pending} onPick={(p) => { setCloseError(''); setPick(p) }} />
+
+      <h3 className="font-semibold text-gray-900 mb-3">Cierres anteriores</h3>
+      <CierreRows
+        closes={list.closes}
+        openId={openId}
+        details={details}
+        downloadingId={downloadingId}
+        onToggle={toggleRow}
+        onDownload={downloadCierre}
+      />
+      {downloadError && <p role="alert" className="text-sm text-red-600 -mt-3 mb-6">{downloadError}</p>}
+
+      {pick && (
+        <Modal title={pick.text} onClose={() => { if (!closing) setPick(null) }}>
+          <div className="px-6 py-5">
+            <p className="text-sm text-gray-700">
+              Se guardará una foto con las cifras de hoy. Si después cambias o anulas algo, el cierre no cambia.
+            </p>
+            {closeError && <p role="alert" className="text-sm text-red-600 mt-3">{closeError}</p>}
+            <div className="flex gap-2 mt-5">
+              <button
+                type="button"
+                onClick={confirmClose}
+                disabled={closing}
+                className="flex-1 bg-[#007AFF] text-white font-semibold py-3 rounded-2xl hover:bg-blue-600 active:scale-[0.99] transition-all disabled:opacity-50"
+              >
+                {closing ? 'Cerrando...' : 'Confirmar'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPick(null)}
+                disabled={closing}
+                className="flex-1 bg-gray-100 text-gray-700 font-semibold py-3 rounded-2xl hover:bg-gray-200 active:scale-[0.99] transition-all disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
 export default function Contabilidad() {
   const { user } = useAuth()
 
@@ -330,7 +644,7 @@ function ContabilidadContent() {
   const currentMonth = businessDate().slice(0, 7) // YYYY-MM
 
   const [viewMonth, setViewMonth] = useState(currentMonth)
-  const [viewMode, setViewMode] = useState('mes') // 'mes' | 'año'
+  const [viewMode, setViewMode] = useState('mes') // 'mes' | 'año' | 'cierres'
   const [summary, setSummary] = useState(null)
   const [expenses, setExpenses] = useState([])
   const [withdrawals, setWithdrawals] = useState([])
@@ -581,17 +895,6 @@ function ContabilidadContent() {
     }
   }
 
-  const saveBlob = (blob, filename) => {
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 60_000)
-  }
-
   const downloadExcel = async () => {
     if (!viewMonth) return
     setExporting(true)
@@ -637,19 +940,23 @@ function ContabilidadContent() {
         <h2 className="text-2xl font-bold text-gray-900">Contabilidad</h2>
       </div>
 
-      {/* Navegación de mes / año */}
-      <div className="flex items-center justify-between mb-6">
-        <button
-          onClick={() => goMonth(-1)}
-          disabled={loading}
-          className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-        >
-          <ChevronLeft size={20} />
-        </button>
+      {/* Navegación de mes / año / cierres (los cierres no navegan por mes) */}
+      <div className={`flex items-center mb-6 ${viewMode === 'cierres' ? 'justify-center' : 'justify-between'}`}>
+        {viewMode !== 'cierres' && (
+          <button
+            onClick={() => goMonth(-1)}
+            disabled={loading}
+            className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          >
+            <ChevronLeft size={20} />
+          </button>
+        )}
         <div className="flex flex-col items-center gap-2">
-          <p className="font-semibold text-gray-900 capitalize">
-            {viewMode === 'año' ? viewYear : (viewMonth ? monthLabel(viewMonth) : '—')}
-          </p>
+          {viewMode !== 'cierres' && (
+            <p className="font-semibold text-gray-900 capitalize">
+              {viewMode === 'año' ? viewYear : (viewMonth ? monthLabel(viewMonth) : '—')}
+            </p>
+          )}
           <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1">
             <button
               onClick={() => setViewMode('mes')}
@@ -669,18 +976,31 @@ function ContabilidadContent() {
             >
               Año
             </button>
+            <button
+              onClick={() => setViewMode('cierres')}
+              aria-pressed={viewMode === 'cierres'}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                viewMode === 'cierres' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              Cierres
+            </button>
           </div>
         </div>
-        <button
-          onClick={() => goMonth(1)}
-          disabled={nextDisabled || loading}
-          className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-        >
-          <ChevronRight size={20} />
-        </button>
+        {viewMode !== 'cierres' && (
+          <button
+            onClick={() => goMonth(1)}
+            disabled={nextDisabled || loading}
+            className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          >
+            <ChevronRight size={20} />
+          </button>
+        )}
       </div>
 
-      {viewMode === 'año' ? (
+      {viewMode === 'cierres' ? (
+        <CierresView />
+      ) : viewMode === 'año' ? (
         <YearView
           year={viewYear}
           months={yearData?.months || []}

@@ -4,7 +4,9 @@ const ExcelJS = require('exceljs');
 const { getDb } = require('../db/database');
 const { asyncHandler } = require('../lib/asyncHandler');
 const { operationTime, operationTimeFailure } = require('../lib/operationTime');
-const { shopLocalDate, shopLocalTime, monthBounds } = require('../lib/businessDay');
+const {
+  shopLocalDate, shopLocalTime, monthBounds, boundsForDate, businessToday,
+} = require('../lib/businessDay');
 const { describeAccount } = require('../lib/account');
 const { requireOwner } = require('../middleware/auth');
 const {
@@ -223,6 +225,118 @@ async function monthAccounting(db, userId, bounds) {
 
   return { totals: summaryTotals, days: resultDays };
 }
+
+const MONEY_FMT = '#,##0.00';
+
+// Hoja 'Resumen por día' compartida por el export mensual y el de un cierre.
+function addResumenSheet(workbook, days, totals, totalLabel) {
+  const resumenSheet = workbook.addWorksheet('Resumen por día');
+  resumenSheet.columns = [
+    { header: 'Fecha', key: 'fecha', width: 12 },
+    { header: 'Ingresos', key: 'ingresos', width: 14, style: { numFmt: MONEY_FMT } },
+    { header: 'Ganancia', key: 'ganancia', width: 14, style: { numFmt: MONEY_FMT } },
+    { header: 'Gastos CUP', key: 'gastos_cup', width: 14, style: { numFmt: MONEY_FMT } },
+    { header: 'Gastos USD', key: 'gastos_usd', width: 14, style: { numFmt: MONEY_FMT } },
+    { header: 'Gastos EUR', key: 'gastos_eur', width: 14, style: { numFmt: MONEY_FMT } },
+    { header: 'Resultado CUP', key: 'resultado_cup', width: 14, style: { numFmt: MONEY_FMT } },
+    // Al final para no mover las columnas de arriba: el Excel ya se comparte así.
+    { header: 'Compra de mercancía', key: 'mercancia_cup', width: 18, style: { numFmt: MONEY_FMT } },
+    { header: 'Retiro personal', key: 'personal_cup', width: 16, style: { numFmt: MONEY_FMT } },
+    { header: 'Sin clasificar', key: 'sin_clasificar_cup', width: 16, style: { numFmt: MONEY_FMT } },
+  ];
+  styleHeaderRow(resumenSheet.getRow(1));
+
+  // Filas de días
+  for (const d of days) {
+    resumenSheet.addRow({
+      fecha: d.date,
+      ingresos: d.income,
+      ganancia: d.profit,
+      gastos_cup: d.expenses_cup,
+      gastos_usd: d.expenses_usd,
+      gastos_eur: d.expenses_eur,
+      resultado_cup: d.result_cup,
+      mercancia_cup: d.merchandise_cup,
+      personal_cup: d.personal_cup,
+      sin_clasificar_cup: d.unclassified_cup,
+    });
+  }
+
+  // Fila de totales
+  const totalRow = resumenSheet.addRow({
+    fecha: totalLabel,
+    ingresos: totals.income,
+    ganancia: totals.profit,
+    gastos_cup: totals.expenses_cup,
+    gastos_usd: totals.expenses_usd,
+    gastos_eur: totals.expenses_eur,
+    resultado_cup: totals.result_cup,
+    mercancia_cup: totals.merchandise_cup,
+    personal_cup: totals.personal_cup,
+    sin_clasificar_cup: totals.unclassified_cup,
+  });
+  totalRow.font = { bold: true };
+  return resumenSheet;
+}
+
+// Fecha 'YYYY-MM-DD' como Date en UTC; aritmética UTC para que la zona del servidor no mueva el día.
+const parseDay = (text) => {
+  const m = /^([12]\d{3})-(\d{2})-(\d{2})$/.exec(String(text || ''));
+  if (!m) return null;
+  const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return date.getUTCDate() === Number(m[3]) ? date : null;
+};
+const addDays = (date, n) => new Date(date.getTime() + n * 86400000);
+const dayString = (date) => date.toISOString().slice(0, 10);
+
+// Período cerrable (semana lun-dom o mes); null si es inválido. period_end es inclusivo.
+function resolvePeriod(periodType, periodStart) {
+  if (periodType === 'week') {
+    const start = parseDay(periodStart);
+    if (!start || start.getUTCDay() !== 1) return null;
+    const periodEnd = dayString(addDays(start, 6));
+    return {
+      period_start: periodStart,
+      period_end: periodEnd,
+      bounds: { start: boundsForDate(periodStart).start, end: boundsForDate(periodEnd).end },
+    };
+  }
+  if (periodType === 'month') {
+    if (!/^[12]\d{3}-(0[1-9]|1[0-2])$/.test(String(periodStart))) return null;
+    const [year, month] = periodStart.split('-').map(Number);
+    return {
+      period_start: periodStart,
+      period_end: dayString(new Date(Date.UTC(year, month, 0))),
+      bounds: monthBounds(periodStart),
+    };
+  }
+  return null;
+}
+
+// Los totales que el cierre muestra en la lista y que se comparan contra vivo.
+const headlineTotals = (t) => ({
+  income: t.income, profit: t.profit, expenses_cup: t.expenses_cup, result_cup: t.result_cup,
+});
+
+// Fila de cierre sin la foto ni el user_id: lo que la API expone de la fila.
+const publicClose = (row) => ({
+  id: row.id,
+  period_type: row.period_type,
+  period_start: row.period_start,
+  period_end: row.period_end,
+  created_at: row.created_at,
+  closed_by_email: row.closed_by_email,
+});
+
+const findClose = async (db, userId, rawId) => {
+  const id = Number(rawId);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const result = await db.execute({
+    sql: 'SELECT * FROM accounting_closes WHERE id = ? AND user_id = ?',
+    args: [id, userId],
+  });
+  return result.rows[0] || null;
+};
 
 /**
  * GET /expenses?month=YYYY-MM
@@ -507,55 +621,9 @@ router.get('/export', requireOwner, asyncHandler(async (req, res) => {
   const { totals, days } = await monthAccounting(db, req.userId, bounds);
 
   const workbook = new ExcelJS.Workbook();
-  const MONEY_FMT = '#,##0.00';
 
   // Hoja: Resumen por día
-  const resumenSheet = workbook.addWorksheet('Resumen por día');
-  resumenSheet.columns = [
-    { header: 'Fecha', key: 'fecha', width: 12 },
-    { header: 'Ingresos', key: 'ingresos', width: 14, style: { numFmt: MONEY_FMT } },
-    { header: 'Ganancia', key: 'ganancia', width: 14, style: { numFmt: MONEY_FMT } },
-    { header: 'Gastos CUP', key: 'gastos_cup', width: 14, style: { numFmt: MONEY_FMT } },
-    { header: 'Gastos USD', key: 'gastos_usd', width: 14, style: { numFmt: MONEY_FMT } },
-    { header: 'Gastos EUR', key: 'gastos_eur', width: 14, style: { numFmt: MONEY_FMT } },
-    { header: 'Resultado CUP', key: 'resultado_cup', width: 14, style: { numFmt: MONEY_FMT } },
-    // Al final para no mover las columnas de arriba: el Excel ya se comparte así.
-    { header: 'Compra de mercancía', key: 'mercancia_cup', width: 18, style: { numFmt: MONEY_FMT } },
-    { header: 'Retiro personal', key: 'personal_cup', width: 16, style: { numFmt: MONEY_FMT } },
-    { header: 'Sin clasificar', key: 'sin_clasificar_cup', width: 16, style: { numFmt: MONEY_FMT } },
-  ];
-  styleHeaderRow(resumenSheet.getRow(1));
-
-  // Filas de días
-  for (const d of days) {
-    resumenSheet.addRow({
-      fecha: d.date,
-      ingresos: d.income,
-      ganancia: d.profit,
-      gastos_cup: d.expenses_cup,
-      gastos_usd: d.expenses_usd,
-      gastos_eur: d.expenses_eur,
-      resultado_cup: d.result_cup,
-      mercancia_cup: d.merchandise_cup,
-      personal_cup: d.personal_cup,
-      sin_clasificar_cup: d.unclassified_cup,
-    });
-  }
-
-  // Fila de totales
-  const totalRow = resumenSheet.addRow({
-    fecha: 'Total del mes',
-    ingresos: totals.income,
-    ganancia: totals.profit,
-    gastos_cup: totals.expenses_cup,
-    gastos_usd: totals.expenses_usd,
-    gastos_eur: totals.expenses_eur,
-    resultado_cup: totals.result_cup,
-    mercancia_cup: totals.merchandise_cup,
-    personal_cup: totals.personal_cup,
-    sin_clasificar_cup: totals.unclassified_cup,
-  });
-  totalRow.font = { bold: true };
+  addResumenSheet(workbook, days, totals, 'Total del mes');
 
   // Hoja: Gastos
   const gastosSheet = workbook.addWorksheet('Gastos');
@@ -609,6 +677,129 @@ router.get('/export', requireOwner, asyncHandler(async (req, res) => {
 
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="contabilidad-${bounds.month}.xlsx"`);
+  await workbook.xlsx.write(res);
+  res.end();
+}));
+
+// GET /closes: cierres guardados y el último período terminado sin cerrar.
+router.get('/closes', requireOwner, asyncHandler(async (req, res) => {
+  const db = getDb();
+  const result = await db.execute({
+    sql: `SELECT id, period_type, period_start, period_end, created_at, closed_by_email, snapshot
+          FROM accounting_closes WHERE user_id = ?
+          ORDER BY period_end DESC, id DESC`,
+    args: [req.userId],
+  });
+
+  const closes = result.rows.map((row) => ({
+    ...publicClose(row),
+    totals: headlineTotals(JSON.parse(row.snapshot).totals),
+  }));
+  const closed = new Set(result.rows.map((row) => `${row.period_type}|${row.period_start}`));
+
+  // Hoy en la zona de la tienda: una semana termina el domingo, un mes el último día.
+  const todayStr = businessToday();
+  const today = parseDay(todayStr);
+  const lastWeekStart = dayString(addDays(today, -((today.getUTCDay() + 6) % 7) - 7));
+  const lastMonth = dayString(addDays(parseDay(`${todayStr.slice(0, 8)}01`), -1)).slice(0, 7);
+
+  const week = resolvePeriod('week', lastWeekStart);
+  const month = resolvePeriod('month', lastMonth);
+
+  res.json({
+    closes,
+    pending: {
+      week: closed.has(`week|${week.period_start}`) ? null : { start: week.period_start, end: week.period_end },
+      month: closed.has(`month|${month.period_start}`) ? null : month.period_start,
+    },
+  });
+}));
+
+// POST /closes: congela la foto del período; lo que se anule después no la mueve.
+router.post('/closes', requireOwner, asyncHandler(async (req, res) => {
+  const { period_type: periodType, period_start: periodStart } = req.body || {};
+  if (periodType !== 'week' && periodType !== 'month') {
+    return res.status(400).json({ error: 'Tipo de período inválido' });
+  }
+  const period = resolvePeriod(periodType, periodStart);
+  if (!period) {
+    return res.status(400).json({ error: 'Período inválido: la semana debe empezar en lunes (YYYY-MM-DD) o el mes va como YYYY-MM' });
+  }
+  if (period.period_end >= businessToday()) {
+    return res.status(400).json({ error: 'El período todavía no ha terminado' });
+  }
+
+  const db = getDb();
+  const existing = await db.execute({
+    sql: 'SELECT id FROM accounting_closes WHERE user_id = ? AND period_type = ? AND period_start = ?',
+    args: [req.userId, periodType, period.period_start],
+  });
+  if (existing.rows[0]) return res.status(409).json({ error: 'Este período ya está cerrado' });
+
+  const { totals, days } = await monthAccounting(db, req.userId, period.bounds);
+  const account = await describeAccount(db, req);
+
+  try {
+    const inserted = await db.execute({
+      sql: `INSERT INTO accounting_closes
+              (user_id, period_type, period_start, period_end, snapshot, closed_by_email)
+            VALUES (?, ?, ?, ?, ?, ?)`,
+      args: [req.userId, periodType, period.period_start, period.period_end,
+        JSON.stringify({ totals, days }), account.email],
+    });
+    const row = await db.execute({
+      sql: 'SELECT * FROM accounting_closes WHERE id = ?',
+      args: [Number(inserted.lastInsertRowid)],
+    });
+    return res.status(201).json(publicClose(row.rows[0]));
+  } catch (err) {
+    if (isUniqueViolation(err)) return res.status(409).json({ error: 'Este período ya está cerrado' });
+    throw err;
+  }
+}));
+
+// GET /closes/:id: foto congelada vs. totales vivos; changed avisa si algo cambió.
+router.get('/closes/:id', requireOwner, asyncHandler(async (req, res) => {
+  const db = getDb();
+  const row = await findClose(db, req.userId, req.params.id);
+  if (!row) return res.status(404).json({ error: 'Cierre no encontrado' });
+
+  const snapshot = JSON.parse(row.snapshot);
+  const period = resolvePeriod(row.period_type, row.period_start);
+  const { totals } = await monthAccounting(db, req.userId, period.bounds);
+  const live = headlineTotals(totals);
+  const frozen = headlineTotals(snapshot.totals);
+  const changed = Object.keys(live).some((key) => round2(live[key]) !== round2(frozen[key]));
+
+  res.json({ ...publicClose(row), snapshot, live, changed });
+}));
+
+// GET /closes/:id/export: Excel de la foto guardada, sin recalcular.
+router.get('/closes/:id/export', requireOwner, asyncHandler(async (req, res) => {
+  const row = await findClose(getDb(), req.userId, req.params.id);
+  if (!row) return res.status(404).json({ error: 'Cierre no encontrado' });
+
+  const { totals, days } = JSON.parse(row.snapshot);
+  const isWeek = row.period_type === 'week';
+  const workbook = new ExcelJS.Workbook();
+  addResumenSheet(workbook, days, totals, isWeek ? 'Total de la semana' : 'Total del mes');
+
+  const cierreSheet = workbook.addWorksheet('Cierre');
+  cierreSheet.columns = [
+    { header: 'Dato', key: 'dato', width: 18 },
+    { header: 'Valor', key: 'valor', width: 40 },
+  ];
+  styleHeaderRow(cierreSheet.getRow(1));
+  cierreSheet.addRows([
+    { dato: 'Tipo', valor: isWeek ? 'Semana (lunes a domingo)' : 'Mes' },
+    { dato: 'Período', valor: isWeek ? `${row.period_start} a ${row.period_end}` : row.period_start },
+    { dato: 'Cerrado por', valor: row.closed_by_email || '' },
+    { dato: 'Fecha de cierre', valor: `${shopLocalDate(row.created_at)} ${shopLocalTime(row.created_at)}` },
+  ]);
+
+  const name = `cierre-${isWeek ? 'semana' : 'mes'}-${row.period_start}.xlsx`;
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
   await workbook.xlsx.write(res);
   res.end();
 }));
