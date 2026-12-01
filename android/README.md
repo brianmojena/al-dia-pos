@@ -15,6 +15,8 @@ Las credenciales y el token se envían/gestionan mediante el repositorio de aute
 
 ## Compilar e instalar
 
+> Guía completa (script de build, instalación con adb y firma de release del dueño): [`docs/android-apk.md`](../docs/android-apk.md). Atajo: `scripts/build-android-debug.sh` desde la raíz del repositorio. La versión actual es la de `app/build.gradle.kts`; las secciones «Versión 0.2.0» y «Verificación del 28 de octubre» de más abajo son históricas.
+
 Selecciona el JBR de Android Studio si el `JAVA_HOME` del sistema apunta a otra versión:
 
 ```sh
