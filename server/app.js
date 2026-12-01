@@ -18,7 +18,11 @@ const { ownerRouter: auditRouter, adminRouter: adminAuditRouter } = require('./r
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+// El límite por defecto de Express es 100 kB: una importación de 1.200 productos (la ruta admite hasta 2.000) ya lo
+// superaba y respondía 500. 1 MB cubre con holgura las importaciones y los lotes de sincronización, y queda por debajo
+// del tope de 4,5 MB del cuerpo de una función de Vercel.
+const JSON_BODY_LIMIT = '1mb';
+app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
 // El cron externo no tiene una sesión de usuario: se autentica con CRON_SECRET.
 app.use('/api/cron/audit', auditCronRouter);
@@ -64,6 +68,10 @@ app.use('/api/sync', requireAuth, require('./routes/pwaSync'));
 app.use('/api/sync', requireAuth, requireOwner, syncRouter);
 
 app.use((err, req, res, next) => {
+  // Un cuerpo demasiado grande es un error del cliente, no del servidor.
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'La petición es demasiado grande. Envíala en partes más pequeñas.' });
+  }
   console.error(err);
   res.status(500).json({ error: 'Error interno del servidor' });
 });
