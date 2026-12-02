@@ -86,7 +86,7 @@ router.get('/', asyncHandler(async (req, res) => {
   }
   // Las compras de divisa sin arqueo: pesos que salieron, billetes que entraron.
   const openPurchasesResult = await db.execute({
-    sql: 'SELECT foreign_currency, foreign_amount, cup_amount FROM currency_purchases WHERE user_id = ? AND cash_close_id IS NULL',
+    sql: 'SELECT kind, foreign_currency, foreign_amount, cup_amount FROM currency_purchases WHERE user_id = ? AND cash_close_id IS NULL',
     args: [req.userId],
   });
   for (const purchase of openPurchasesResult.rows) {

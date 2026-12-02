@@ -106,7 +106,7 @@ async function fetchSnapshotInput(db, close) {
       ORDER BY created_at ASC, id ASC`, [userId, closeId]);
 
   const purchases = await rows(db,
-    `SELECT id, foreign_currency, foreign_amount, exchange_rate, shop_rate, cup_amount,
+    `SELECT id, kind, foreign_currency, foreign_amount, exchange_rate, shop_rate, cup_amount,
             account_id, account_email, created_at
        FROM currency_purchases
       WHERE user_id = ? AND cash_close_id = ?

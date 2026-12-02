@@ -472,9 +472,11 @@ export function prepareOperation(data, method, path, body, ctx) {
     const existing = (data.currency_purchases || []).find((p) => p.client_purchase_id === op.body.client_purchase_id)
     if (existing) return { ...op, kind: 'noop', result: existing }
     // Mismas reglas que el servidor (server/lib/payment.js, purchaseFields).
+    op.body.kind = body.kind == null ? 'compra' : body.kind
+    assert(op.body.kind === 'compra' || op.body.kind === 'venta', 'Tipo inválido: compra o venta')
     assert(CURRENCIES.includes(body.foreign_currency), 'Moneda inválida: solo USD o EUR')
-    assert(number(body.foreign_amount) && round(Number(body.foreign_amount)) > 0, 'Falta cuántos dólares o euros se compran')
-    assert(number(body.exchange_rate) && Number(body.exchange_rate) > 0, 'Falta la tasa de la compra')
+    assert(number(body.foreign_amount) && round(Number(body.foreign_amount)) > 0, `Falta cuántos dólares o euros se ${op.body.kind === 'venta' ? 'venden' : 'compran'}`)
+    assert(number(body.exchange_rate) && Number(body.exchange_rate) > 0, `Falta la tasa de la ${op.body.kind}`)
     op.body.foreign_amount = round(Number(body.foreign_amount))
     op.body.exchange_rate = Number(body.exchange_rate)
     op.body.shop_rate = body.shop_rate == null ? null : Number(body.shop_rate)

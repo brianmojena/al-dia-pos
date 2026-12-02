@@ -290,4 +290,113 @@ test('compra de divisa en la caja de escritorio', async (t) => {
       require('fs').rmSync(require('path').dirname(dbPath), { recursive: true, force: true });
     }
   });
+
+  await t.test('una venta de divisa guarda kind, la encola y el arqueo la cuenta al revés', () => {
+    const ctx = startLocalDb();
+    try {
+      comprarUsd(ctx.queries);
+      const venta = comprarUsd(ctx.queries, { kind: 'venta', foreign_amount: 5, exchange_rate: 360 });
+      assert.equal(venta.kind, 'venta');
+      assert.equal(venta.cup_amount, 1800);
+      assert.equal(JSON.parse(outboxDe('currency_purchase.create')[1].payload).kind, 'venta');
+
+      // La gaveta paga 7000 por la compra y gana 1800 por la venta; quedan 15 USD.
+      const { holdings } = ctx.queries.getDashboard();
+      assert.equal(holdings.cash, -7000 + 1800);
+      assert.equal(holdings.usd, 15);
+
+      const cierre = ctx.queries.createCashCloseLocal({
+        opening_float: 12000, counted_cash: 12000 - 7000 + 1800, counted_usd: 15,
+      });
+      assert.equal(cierre.expected_cash, 12000 - 7000 + 1800);
+      assert.equal(cierre.expected_usd, 15);
+      assert.equal(cierre.difference_usd, 0);
+    } finally {
+      ctx.close();
+    }
+  });
+
+  await t.test('sin kind es una compra, y una fila sin kind cuenta como compra', () => {
+    const { purchaseSplit } = require('../src/lib/payment');
+    const ctx = startLocalDb();
+    try {
+      const compra = comprarUsd(ctx.queries, { kind: null });
+      assert.equal(compra.kind, 'compra');
+      assert.equal(JSON.parse(outboxDe('currency_purchase.create')[0].payload).kind, 'compra');
+      assert.deepEqual(
+        purchaseSplit({ foreign_currency: 'USD', foreign_amount: 20, cup_amount: 7000 }),
+        { cash: -7000, transfer: 0, usd: 20, eur: 0 }
+      );
+    } finally {
+      ctx.close();
+    }
+  });
+
+  await t.test('un kind que no es compra ni venta se rechaza sin guardar nada', () => {
+    const ctx = startLocalDb();
+    try {
+      assert.throws(
+        () => comprarUsd(ctx.queries, { kind: 'prestamo' }),
+        (error) => error.code === 'BAD_PURCHASE' && error.message === 'Tipo inválido: compra o venta'
+      );
+      assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM currency_purchases').get().n, 0);
+      assert.equal(outboxDe('currency_purchase.create').length, 0);
+    } finally {
+      ctx.close();
+    }
+  });
+
+  await t.test('una venta que llega del servidor se guarda como venta', async () => {
+    const ctx = startLocalDb();
+    try {
+      ctx.queries.setSession({
+        user_id: 1, email: 'dueno@mitienda.cu', store_name: 'Tienda', plan: 'dev', token: 't', role: 'dueño',
+      });
+      const delta = {
+        sales: [], cash_closes: [], inventory_counts: [],
+        currency_purchases: [{
+          id: 56, user_id: 1, client_purchase_id: 'web-venta-56', kind: 'venta', foreign_currency: 'USD',
+          foreign_amount: 10, exchange_rate: 360, shop_rate: 360, cup_amount: 3600, register_id: 'web:1',
+          account_email: 'dueno@mitienda.cu', cash_close_id: null, created_at: '2026-09-23 16:00:00',
+        }],
+        cursors: { sale: 0, close: 0, count: 0, purchase: 56 }, has_more: false,
+      };
+      servidor = async (method, path) => {
+        if (path.startsWith('/api/sync/delta')) return { ok: true, status: 200, data: delta };
+        if (path === '/api/products') return { ok: true, status: 200, data: [] };
+        if (path === '/api/auth/me') return { ok: true, status: 200, data: { user: {} } };
+        return { ok: false, status: 404, data: null };
+      };
+      await syncOnce();
+
+      assert.equal(ctx.db.prepare("SELECT kind FROM currency_purchases WHERE server_id = 56").get().kind, 'venta');
+      const { holdings } = ctx.queries.getDashboard();
+      assert.equal(holdings.cash, 3600);
+      assert.equal(holdings.usd, -10);
+    } finally {
+      ctx.close();
+    }
+  });
+
+  await t.test('una base anterior sin la columna kind la recibe y sus compras quedan como compra', () => {
+    const Database = require('better-sqlite3');
+    const { initLocalDb, closeLocalDb } = require('../src/db/localDb');
+    const ctx = startLocalDb();
+    const dbPath = ctx.db.name;
+    closeLocalDb();
+    const old = new Database(dbPath);
+    old.exec(`
+      ALTER TABLE currency_purchases DROP COLUMN kind;
+      INSERT INTO currency_purchases (client_purchase_id, foreign_currency, foreign_amount, exchange_rate, cup_amount)
+        VALUES ('vieja', 'USD', 10, 350, 3500);
+    `);
+    old.close();
+    const db = initLocalDb(dbPath);
+    try {
+      assert.equal(db.prepare("SELECT kind FROM currency_purchases WHERE client_purchase_id = 'vieja'").get().kind, 'compra');
+    } finally {
+      closeLocalDb();
+      require('fs').rmSync(require('path').dirname(dbPath), { recursive: true, force: true });
+    }
+  });
 });

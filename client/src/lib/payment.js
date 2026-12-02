@@ -116,13 +116,14 @@ export function mixedPayload(total, transfer) {
   return { payment_method: 'mixto', transfer_amount: transfer }
 }
 
-// Compra de divisa (la tienda compra billetes y paga en pesos de la gaveta):
-// la gaveta pierde los pesos y gana los billetes. Misma cuenta que
-// purchaseSplit de server/lib/payment.js.
+// Compra (la tienda compra billetes y paga pesos de la gaveta): la gaveta pierde
+// los pesos y gana los billetes. Venta es el contrario exacto. Sin kind (filas
+// viejas del caché) cuenta como compra. Misma cuenta que purchaseSplit de server/lib/payment.js.
 export function purchaseSplit(purchase) {
-  const amount = round2(purchase.foreign_amount)
+  const sign = purchase.kind === 'venta' ? -1 : 1
+  const amount = round2(purchase.foreign_amount) * sign
   return {
-    cash: -round2(purchase.cup_amount),
+    cash: round2(purchase.cup_amount) * -sign,
     transfer: 0,
     usd: purchase.foreign_currency === 'USD' ? amount : 0,
     eur: purchase.foreign_currency === 'EUR' ? amount : 0,

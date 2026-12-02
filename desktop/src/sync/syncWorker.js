@@ -176,6 +176,8 @@ function buildRequest(db, row) {
         path: '/api/currency-purchases',
         body: {
           client_purchase_id: payload.client_purchase_id,
+          // Las filas en outbox antes de esta versión no traen kind: eran compras.
+          kind: payload.kind ?? 'compra',
           foreign_currency: payload.foreign_currency,
           foreign_amount: payload.foreign_amount,
           exchange_rate: payload.exchange_rate,

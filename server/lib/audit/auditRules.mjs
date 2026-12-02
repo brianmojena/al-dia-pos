@@ -9,6 +9,7 @@
  * snapshot con métricas y señales. La IA solo redacta sobre ese snapshot; no
  * calcula saldos ni diferencias.
  */
+import { purchaseSplit } from '../payment.js';
 
 export const PROMPT_VERSION = '2026-10-27.1';
 
@@ -159,9 +160,10 @@ export function buildAuditSnapshot({
   const closing = ensureCashier(cashiers, close);
   closing.is_closing_cashier = true;
 
-  const purchaseUsd = sum(purchases.filter((p) => p.foreign_currency === 'USD'), (p) => p.foreign_amount);
-  const purchaseEur = sum(purchases.filter((p) => p.foreign_currency === 'EUR'), (p) => p.foreign_amount);
-  const purchasesCup = sum(purchases, (p) => p.cup_amount);
+  // Con signo: una venta de divisa es lo contrario de una compra (purchaseSplit).
+  const purchaseUsd = sum(purchases, (p) => purchaseSplit(p).usd);
+  const purchaseEur = sum(purchases, (p) => purchaseSplit(p).eur);
+  const purchasesCup = sum(purchases, (p) => -purchaseSplit(p).cash);
 
   const withdrawnCash = sum(withdrawals, (w) => (w.method === 'efectivo' && !w.voided_at ? w.amount : 0));
   const withdrawnTransfer = sum(withdrawals, (w) => (w.method === 'transferencia' && !w.voided_at ? w.amount : 0));

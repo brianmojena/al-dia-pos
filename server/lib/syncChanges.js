@@ -420,7 +420,7 @@ async function syncChanges(tx, req) {
     // Sin ventana solo llegan las abiertas; las cerradas van en la cobertura.
     const open = history || since ? '' : ' AND cash_close_id IS NULL';
     purchases = await query(tx,
-      `SELECT id, client_purchase_id, foreign_currency, foreign_amount, exchange_rate,
+      `SELECT id, client_purchase_id, kind, foreign_currency, foreign_amount, exchange_rate,
               cup_amount, created_at, register_id, account_id, account_email, cash_close_id
         FROM currency_purchases WHERE user_id = ?${open}
           AND (register_id = ? OR register_id IS NULL)${purchaseWindow.sql}${cashierScope}

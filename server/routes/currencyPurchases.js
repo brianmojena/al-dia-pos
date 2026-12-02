@@ -11,8 +11,9 @@ const { purchaseFields } = require('../lib/payment');
 const { sharedOperationMatches } = require('../lib/sharedDevices');
 
 /**
- * Compra de dólares o euros. Cualquier cuenta de la tienda puede registrarla
- * (quien atiende la caja es quien compra); el historial es del dueño.
+ * Compra o venta de dólares o euros (`kind`). Cualquier cuenta de la tienda
+ * puede registrarla (quien atiende la caja es quien compra o vende); el
+ * historial es del dueño. No se bloquea una venta por falta de billetes.
  *
  * Los pesos que salen de la gaveta se calculan aquí —monto × tasa— y no se
  * aceptan del cliente. La tasa de la tienda la manda el aparato, como en las
@@ -76,11 +77,11 @@ router.post('/', asyncHandler(async (req, res) => {
   try {
     const inserted = await db.execute({
       sql: `INSERT INTO currency_purchases
-              (user_id, client_purchase_id, foreign_currency, foreign_amount, exchange_rate, shop_rate,
+              (user_id, client_purchase_id, kind, foreign_currency, foreign_amount, exchange_rate, shop_rate,
                cup_amount, register_id, account_id, account_email, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`,
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`,
       args: [
-        req.userId, client_purchase_id, fields.foreign_currency, fields.foreign_amount, fields.exchange_rate,
+        req.userId, client_purchase_id, fields.kind, fields.foreign_currency, fields.foreign_amount, fields.exchange_rate,
         fields.shop_rate, fields.cup_amount, registerId, account.id, account.email, operationDate,
       ],
     });

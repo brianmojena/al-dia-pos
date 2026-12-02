@@ -97,6 +97,7 @@ function initLocalDb(dbPath) {
 
     -- Compra de divisa: la tienda paga pesos de la gaveta y recibe billetes.
     -- client_purchase_id es la clave de idempotencia, igual que en sales.
+    -- kind 'venta' es el movimiento inverso: la tienda entrega billetes y recibe pesos.
     CREATE TABLE IF NOT EXISTS currency_purchases (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       server_id INTEGER,
@@ -105,6 +106,7 @@ function initLocalDb(dbPath) {
       register_id TEXT,
       cash_close_id INTEGER,
       account_email TEXT,
+      kind TEXT NOT NULL DEFAULT 'compra',
       foreign_currency TEXT NOT NULL,
       foreign_amount REAL NOT NULL,
       exchange_rate REAL NOT NULL,
@@ -280,6 +282,8 @@ function initLocalDb(dbPath) {
     'ALTER TABLE cash_closes ADD COLUMN withdrawn_transfer REAL NOT NULL DEFAULT 0',
     'ALTER TABLE cash_closes ADD COLUMN withdrawn_usd REAL NOT NULL DEFAULT 0',
     'ALTER TABLE cash_closes ADD COLUMN withdrawn_eur REAL NOT NULL DEFAULT 0',
+    // Venta de divisa en la misma tabla: las filas anteriores son compras.
+    "ALTER TABLE currency_purchases ADD COLUMN kind TEXT NOT NULL DEFAULT 'compra'",
     // Cobertura del resumen diario: una operación ya sincronizada se marca al
     // bajar un snapshot nuevo, que ya incluye su entrada, para no sumarla dos
     // veces. Sin esta marca, una entrada confirmada cuyo GET del resumen falló

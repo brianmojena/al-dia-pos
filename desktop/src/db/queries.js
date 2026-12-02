@@ -743,10 +743,10 @@ function createCurrencyPurchaseLocal(body = {}) {
   const create = db.transaction(() => {
     const result = db.prepare(`
       INSERT INTO currency_purchases
-        (client_purchase_id, origin, register_id, account_email, foreign_currency, foreign_amount,
+        (client_purchase_id, origin, register_id, account_email, kind, foreign_currency, foreign_amount,
          exchange_rate, shop_rate, cup_amount)
-      VALUES (?, 'local', ?, ?, ?, ?, ?, ?, ?)
-    `).run(clientPurchaseId, registerId, accountEmail, fields.foreign_currency, fields.foreign_amount,
+      VALUES (?, 'local', ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(clientPurchaseId, registerId, accountEmail, fields.kind, fields.foreign_currency, fields.foreign_amount,
       fields.exchange_rate, fields.shop_rate, fields.cup_amount);
     const purchaseId = result.lastInsertRowid;
     const row = db.prepare('SELECT * FROM currency_purchases WHERE id = ?').get(purchaseId);
@@ -757,6 +757,7 @@ function createCurrencyPurchaseLocal(body = {}) {
       local_ref_id: purchaseId,
       payload: {
         client_purchase_id: clientPurchaseId,
+        kind: fields.kind,
         foreign_currency: fields.foreign_currency,
         foreign_amount: fields.foreign_amount,
         exchange_rate: fields.exchange_rate,
@@ -908,7 +909,7 @@ function pendingHoldings() {
      FROM sales WHERE origin = 'local' AND cash_close_id IS NULL AND server_id IS NULL`
   ).all();
   const purchases = db.prepare(
-    `SELECT foreign_currency, foreign_amount, cup_amount
+    `SELECT kind, foreign_currency, foreign_amount, cup_amount
      FROM currency_purchases WHERE origin = 'local' AND cash_close_id IS NULL AND server_id IS NULL`
   ).all();
   const withdrawals = db.prepare(
@@ -1028,7 +1029,7 @@ const periodSales = (db, wholeShop = false) =>
 // Compras de divisa de esta caja que ningún arqueo ha cubierto todavía.
 const periodPurchases = (db, wholeShop = false) =>
   db.prepare(
-    `SELECT id, client_purchase_id, foreign_currency, foreign_amount, cup_amount, created_at
+    `SELECT id, client_purchase_id, kind, foreign_currency, foreign_amount, cup_amount, created_at
      FROM currency_purchases WHERE ${wholeShop ? '1 = 1' : cashierAccountScope} AND cash_close_id IS NULL ORDER BY created_at ASC, id ASC`
   ).all(...(wholeShop ? [] : periodScopeArgs()));
 
@@ -1535,9 +1536,9 @@ function applyServerDelta(page) {
     // local ni outbox (el arqueo local solo cubre origin = 'local').
     const insertPurchase = db.prepare(`
       INSERT INTO currency_purchases
-        (server_id, client_purchase_id, origin, register_id, account_email, foreign_currency,
+        (server_id, client_purchase_id, origin, register_id, account_email, kind, foreign_currency,
          foreign_amount, exchange_rate, shop_rate, cup_amount, created_at)
-      VALUES (?, ?, 'server', ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, 'server', ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     for (const purchase of page.currency_purchases || []) {
       const clientPurchaseId = purchase.client_purchase_id || `srv-${purchase.id}`;
@@ -1550,7 +1551,7 @@ function applyServerDelta(page) {
       }
       const purchaseRow = insertPurchase.run(
         Number(purchase.id), clientPurchaseId, purchase.register_id ?? null, purchase.account_email ?? null,
-        purchase.foreign_currency, Number(purchase.foreign_amount) || 0, Number(purchase.exchange_rate) || 0,
+        purchase.kind || 'compra', purchase.foreign_currency, Number(purchase.foreign_amount) || 0, Number(purchase.exchange_rate) || 0,
         purchase.shop_rate ?? null, Number(purchase.cup_amount) || 0, purchase.created_at,
       );
       markClosedOnServer(db, 'currency_purchases', Number(purchaseRow.lastInsertRowid), purchase.cash_close_id);

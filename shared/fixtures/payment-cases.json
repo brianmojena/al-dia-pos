@@ -575,6 +575,38 @@
     }
   },
   {
+    "name": "purchase split venta EUR",
+    "op": "purchaseSplit",
+    "input": {
+      "currency": "EUR",
+      "foreignAmount": 3.456,
+      "cupAmount": 1200.125,
+      "kind": "venta"
+    },
+    "expected": {
+      "cash": 1200.13,
+      "transfer": 0,
+      "usd": 0,
+      "eur": -3.46
+    }
+  },
+  {
+    "name": "purchase split venta USD",
+    "op": "purchaseSplit",
+    "input": {
+      "currency": "USD",
+      "foreignAmount": 100,
+      "cupAmount": 31000,
+      "kind": "venta"
+    },
+    "expected": {
+      "cash": 31000,
+      "transfer": 0,
+      "usd": -100,
+      "eur": 0
+    }
+  },
+  {
     "name": "purchase cup uses rounded foreign amount",
     "op": "purchaseCup",
     "input": {
@@ -675,8 +707,50 @@
       "foreign_amount": 2.35,
       "exchange_rate": 350,
       "shop_rate": 345,
+      "cup_amount": 822.5,
+      "kind": "compra"
+    }
+  },
+  {
+    "name": "purchase fields venta",
+    "op": "purchaseFields",
+    "input": {
+      "kind": "venta",
+      "currency": "USD",
+      "amount": 2.345,
+      "rate": 350,
+      "shopRate": 345
+    },
+    "expected": {
+      "kind": "venta",
+      "foreign_currency": "USD",
+      "foreign_amount": 2.35,
+      "exchange_rate": 350,
+      "shop_rate": 345,
       "cup_amount": 822.5
     }
+  },
+  {
+    "name": "purchase fields venta rejects missing rate",
+    "op": "purchaseFields",
+    "input": {
+      "kind": "venta",
+      "currency": "USD",
+      "amount": 2,
+      "rate": "bad"
+    },
+    "expectedError": "Falta la tasa de la venta"
+  },
+  {
+    "name": "purchase fields rejects invalid kind",
+    "op": "purchaseFields",
+    "input": {
+      "kind": "prestamo",
+      "currency": "USD",
+      "amount": 2,
+      "rate": 350
+    },
+    "expectedError": "Tipo inválido: compra o venta"
   },
   {
     "name": "purchase fields reject non-number string",

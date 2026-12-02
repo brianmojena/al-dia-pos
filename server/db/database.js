@@ -306,11 +306,13 @@ async function initDb() {
     -- alguien y le paga en pesos de la gaveta (ver server/lib/payment.js). Como
     -- una venta, queda cubierta por el arqueo de la caja que la hizo
     -- (cash_close_id) y guarda congelada la tasa usada y la de la tienda. Lleva
-    -- atribución congelada y sin clave foránea, igual que las ventas.
+    -- atribución congelada y sin clave foránea, igual que las ventas. kind es
+    -- 'compra' o 'venta' (la tienda entrega billetes y recibe pesos).
     CREATE TABLE IF NOT EXISTS currency_purchases (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,
       client_purchase_id TEXT,
+      kind TEXT NOT NULL DEFAULT 'compra',
       foreign_currency TEXT NOT NULL,
       foreign_amount REAL NOT NULL,
       exchange_rate REAL NOT NULL,
@@ -553,6 +555,8 @@ async function initDb() {
     // de tasa que los gastos, para que el resultado la descuenta igual.
     'ALTER TABLE cash_withdrawals ADD COLUMN exchange_rate REAL',
     'ALTER TABLE cash_withdrawals ADD COLUMN cup_amount REAL',
+    // Venta de divisa en el mismo registro que la compra; las filas viejas son compras.
+    "ALTER TABLE currency_purchases ADD COLUMN kind TEXT NOT NULL DEFAULT 'compra'",
     // Tienda online (catálogo público por negocio): el enlace compartible es el
     // slug (la credencial de lectura del cliente), el interruptor decide si la
     // página responde, y la nota/teléfono son el texto que el dueño quiere

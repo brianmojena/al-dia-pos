@@ -90,7 +90,7 @@ router.get('/snapshot', asyncHandler(async (req, res) => {
       // Las compras y extracciones del cajero se limitan a su caja y a su
       // cuenta legacy cuando la fila no tiene register_id.
       snapshot.currency_purchases = (await tx.execute({
-        sql: `SELECT id, client_purchase_id, foreign_currency, foreign_amount,
+        sql: `SELECT id, client_purchase_id, kind, foreign_currency, foreign_amount,
                      exchange_rate, cup_amount, created_at, register_id,
                      account_id, account_email, cash_close_id
               FROM currency_purchases WHERE user_id = ? AND cash_close_id IS NULL
