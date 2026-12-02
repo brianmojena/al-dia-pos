@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Pencil, Trash2, X, Package, ClipboardCheck, Upload, Info, AlertTriangle, ScanLine } from 'lucide-react'
 import { apiFetch, isElectron } from '../lib/api'
+import { deleteStockEntry } from '../lib/stockEntryDeletion'
 import { useAuth } from '../context/AuthContext'
 import { accountLabel } from '../lib/accountLabel'
 import { UNITS, formatQty, priceSuffix, hasPack, formatPackStock } from '../lib/units'
@@ -170,9 +171,9 @@ export default function Products() {
       await syncOffline()
       const status = await localSyncStatus()
       if (status.pending || status.error || !status.initialized) throw new Error('Sincroniza los cambios pendientes antes de borrar la entrada.')
-      const res = await apiFetch(`/api/products/stock-entries/${entry.id}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'No se pudo borrar la entrada')
+      // Si ya se vendió parte de esa mercancía, el servidor avisa y aquí se pregunta antes de dejar el stock en 0.
+      const result = await deleteStockEntry(entry, { request: apiFetch, confirm: (text) => window.confirm(text) })
+      if (result.cancelled) return
       setEntries(current => current.filter(item => item.id !== entry.id))
       await syncOffline()
       await load()

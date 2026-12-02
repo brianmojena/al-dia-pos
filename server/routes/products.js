@@ -33,9 +33,21 @@ router.get('/stock-entries', requireOwner, asyncHandler(async (req, res) => {
   res.json(result.rows);
 }));
 
+/**
+ * Anula una entrada de mercancía (no la borra de la base: la fila queda como 'entrada_anulada' y el descuento
+ * queda auditado como una corrección).
+ *
+ *  - Si el producto ya no existe, solo se anula la entrada: no hay stock que dejar coherente.
+ *  - Si el stock actual es menor que la entrada (parte ya se vendió) responde 409 con `code: 'insufficient_stock'`,
+ *    el stock actual y la cantidad de la entrada, para que la pantalla pregunte. Si el dueño confirma
+ *    (`allow_shortfall: true`) se anula igual y el stock queda en CERO, nunca negativo; la corrección anotada
+ *    descuenta solo lo que había y dice cuántas unidades faltaban.
+ *  - Las correcciones y las anulaciones de venta no se pueden borrar: son la auditoría de otra operación.
+ */
 router.delete('/stock-entries/:id', requireOwner, asyncHandler(async (req, res) => {
   const db = getDb();
   const account = await describeAccount(db, req);
+  const allowShortfall = req.body?.allow_shortfall === true;
   const tx = await db.transaction('write');
   try {
     const entry = (await tx.execute({
@@ -51,20 +63,38 @@ router.delete('/stock-entries/:id', requireOwner, asyncHandler(async (req, res) 
       await tx.rollback();
       return res.status(400).json({ error: 'Solo se pueden borrar entradas de mercancía' });
     }
-    const product = (await tx.execute({
+    const product = entry.product_id == null ? null : (await tx.execute({
       sql: 'SELECT * FROM products WHERE id = ? AND user_id = ?',
       args: [entry.product_id, req.userId],
     })).rows[0];
-    if (!product || Number(product.track_stock) !== 1 || roundQty(Number(product.stock) - quantity) < 0) {
-      await tx.rollback();
-      return res.status(409).json({ error: 'El producto no tiene stock suficiente para descontar esta entrada' });
+    if (!product) {
+      // El producto se borró: la entrada queda huérfana y no hay stock que descontar.
+      await tx.execute({ sql: "UPDATE stock_entries SET kind = 'entrada_anulada' WHERE id = ? AND user_id = ?", args: [entry.id, req.userId] });
+      await tx.commit();
+      return res.json({ ok: true, orphan: true });
     }
-    const after = roundQty(Number(product.stock) - quantity);
+    if (Number(product.track_stock) !== 1) {
+      await tx.rollback();
+      return res.status(409).json({ error: 'Este producto ya no lleva control de stock', code: 'not_tracked' });
+    }
+    const current = Number(product.stock);
+    const shortfall = roundQty(Math.max(0, quantity - current));
+    if (shortfall > 0 && !allowShortfall) {
+      await tx.rollback();
+      return res.status(409).json({
+        error: 'El producto no tiene stock suficiente para descontar esta entrada',
+        code: 'insufficient_stock', current_stock: current, entry_quantity: quantity, shortfall,
+      });
+    }
+    const after = roundQty(Math.max(0, current - quantity));
+    const reason = shortfall > 0
+      ? `Entrada #${entry.id} anulada (faltaban ${shortfall} por descontar: ya se habían vendido o ajustado)`
+      : `Entrada #${entry.id} anulada`;
     await tx.execute({ sql: 'UPDATE products SET stock = ? WHERE id = ? AND user_id = ?', args: [after, product.id, req.userId] });
     await tx.execute({ sql: "UPDATE stock_entries SET kind = 'entrada_anulada' WHERE id = ? AND user_id = ?", args: [entry.id, req.userId] });
-    await tx.execute(stockChangeStatement({ userId: req.userId, product, before: product.stock, after, account, kind: 'correccion', reason: `Entrada #${entry.id} anulada` }));
+    await tx.execute(stockChangeStatement({ userId: req.userId, product, before: product.stock, after, account, kind: 'correccion', reason }));
     await tx.commit();
-    res.json({ ok: true });
+    res.json(shortfall > 0 ? { ok: true, adjusted: true, deducted: roundQty(current - after), shortfall } : { ok: true });
   } catch (error) { await tx.rollback().catch(() => {}); throw error; }
 }));
 
