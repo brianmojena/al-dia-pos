@@ -3,6 +3,10 @@
 const { initDb } = require('../db/database');
 const { assertConfig } = require('../config');
 const app = require('../app');
+const { withOriginalUrl } = require('../lib/restoreOriginalUrl');
+
+// Express debe ver la ruta original (/api/auth/me) aunque Vercel entregue la de destino.
+const handleRequest = withOriginalUrl(app);
 
 // Falla el arranque serverless si falta la configuración crítica (JWT_SECRET),
 // en vez de aceptar sesiones firmadas con una clave conocida.
@@ -20,5 +24,5 @@ module.exports = async (req, res) => {
     throw error;
   });
   await dbReady;
-  return app(req, res);
+  return handleRequest(req, res);
 };

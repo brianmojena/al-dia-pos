@@ -13,6 +13,7 @@ test('serverless comparte el arranque y reintenta tras una caída temporal de la
       if (id === '../db/database') return { initDb: () => ++attempts === 1 ? firstStart : Promise.resolve() };
       if (id === '../config') return { assertConfig() {} };
       if (id === '../app') return () => ++handled;
+      if (id === '../lib/restoreOriginalUrl') return require('../lib/restoreOriginalUrl');
       throw new Error(`Dependencia inesperada: ${id}`);
     },
   });
