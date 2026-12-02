@@ -41,14 +41,23 @@ router.get('/', asyncHandler(async (req, res) => {
     : dateArgs;
   // El filtro por fecha usa el día del negocio en Cuba, igual que el dashboard.
   const dia = date ? boundsForDate(date) : null;
+  // `?limit=N` (1-500) pide solo las N ventas más recientes. Sin él todo queda igual: el dueño recibe 200 y el
+  // cajero su historial completo (lo necesita para rehidratar su caja). Es la salida para clientes que no
+  // necesitan todo el historial en una cuenta con muchas ventas.
+  let limit = null;
+  if (req.query.limit !== undefined) {
+    const n = Number(req.query.limit);
+    if (!Number.isInteger(n) || n < 1 || n > 500) return res.status(400).json({ error: 'limit debe ser un entero entre 1 y 500' });
+    limit = n;
+  }
   const result = dia
     ? await db.execute({
         sql: `SELECT ${columns} FROM sales WHERE user_id = ? AND created_at >= ? AND created_at < ?${cashierScope} ORDER BY created_at DESC`,
         args: argsFor([req.userId, dia.start, dia.end]),
       })
     : await db.execute({
-        sql: `SELECT ${columns} FROM sales WHERE user_id = ?${cashierScope} ORDER BY created_at DESC${req.role === 'cajero' ? ', id DESC' : ' LIMIT 200'}`,
-        args: argsFor([req.userId]),
+        sql: `SELECT ${columns} FROM sales WHERE user_id = ?${cashierScope} ORDER BY created_at DESC${req.role === 'cajero' ? ', id DESC' : ''}${limit ? ' LIMIT ?' : req.role === 'cajero' ? '' : ' LIMIT 200'}`,
+        args: [...argsFor([req.userId]), ...(limit ? [limit] : [])],
       });
   res.json(result.rows);
 }));
