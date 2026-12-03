@@ -240,7 +240,7 @@ test('Contabilidad: desglose por categoría con barras y filtro', async () => {
     assert.match(filtered, /Salarios octubre/)
     assert.ok(!filtered.includes('Bolsas'), 'el filtro por categoría oculta las demás')
     const empty = renderToStaticMarkup(createElement(ExpenseRows, { rows: expenses, filter: 'renta', savingId: null, onCategoryChange: () => {}, onVoid: () => {} }))
-    assert.match(empty, /No hay gastos de Renta este mes/)
+    assert.match(empty, /No hay gastos de Renta este mes\. Lo pagado desde la caja está en Extracciones del mes\./)
   } finally {
     globalThis.BroadcastChannel = previousBroadcastChannel
     await vite.close()

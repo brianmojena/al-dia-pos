@@ -555,6 +555,7 @@ async function initDb() {
     // de tasa que los gastos, para que el resultado la descuenta igual.
     'ALTER TABLE cash_withdrawals ADD COLUMN exchange_rate REAL',
     'ALTER TABLE cash_withdrawals ADD COLUMN cup_amount REAL',
+    'ALTER TABLE cash_withdrawals ADD COLUMN category TEXT',
     // Venta de divisa en el mismo registro que la compra; las filas viejas son compras.
     "ALTER TABLE currency_purchases ADD COLUMN kind TEXT NOT NULL DEFAULT 'compra'",
     // Tienda online (catálogo público por negocio): el enlace compartible es el
@@ -727,6 +728,46 @@ async function initDb() {
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
     CREATE INDEX IF NOT EXISTS idx_accounting_closes_user ON accounting_closes(user_id, period_start);
+
+    -- Trabajadores de la tienda. account_id = cuenta de cajero vinculada (NULL = trabajador normal).
+    CREATE TABLE IF NOT EXISTS workers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      account_id INTEGER,
+      daily_rate REAL NOT NULL DEFAULT 0,
+      percent REAL NOT NULL DEFAULT 0,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+    -- Una cuenta de cajero solo puede estar vinculada a un trabajador activo.
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_workers_active_account
+      ON workers(user_id, account_id) WHERE account_id IS NOT NULL AND active = 1;
+
+    -- Pagos de salario. Su movimiento (extracción de caja o gasto) vive en
+    -- cash_withdrawals / expenses con client id 'sal-' + client_payment_id.
+    CREATE TABLE IF NOT EXISTS salary_payments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      client_payment_id TEXT NOT NULL,
+      worker_id INTEGER NOT NULL,
+      period_start TEXT NOT NULL,
+      period_end TEXT NOT NULL,
+      days REAL,
+      daily_rate REAL,
+      percent REAL,
+      sales_total REAL,
+      amount REAL NOT NULL,
+      source TEXT,
+      method TEXT,
+      movement_client_id TEXT NOT NULL,
+      account_email TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (user_id, client_payment_id),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_salary_payments_worker ON salary_payments(user_id, worker_id);
 
     -- El slug público es único entre tiendas (índice parcial: NULL = sin
     -- configurar, lo tienen todas las que nunca abrieron la tienda online).
