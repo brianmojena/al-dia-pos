@@ -16,6 +16,7 @@ import { accountingCsv } from '../lib/offlineExport.js'
 import { useLocalRefresh } from '../lib/useLocalRefresh.js'
 import { fmtMoney as fmt } from '../lib/fmt.js'
 import Modal from '../components/Modal'
+import Trabajadores from '../components/Trabajadores.jsx'
 
 // Tarjeta de upsell del plan. Antes estaba copiada dos veces en este archivo.
 export function EnterpriseUpsell() {
@@ -241,7 +242,7 @@ export function ExpenseRows({ rows, filter, savingId, onCategoryChange, onVoid }
       </div>
       {visible.length === 0 && (
         <p className="text-sm text-gray-500 px-1 py-3">
-          {filter ? `No hay gastos de ${filterLabel} este mes.` : 'No hay gastos este mes.'}
+          {filter ? `No hay gastos de ${filterLabel} este mes. Lo pagado desde la caja está en Extracciones del mes.` : 'No hay gastos este mes.'}
         </p>
       )}
     </div>
@@ -644,7 +645,7 @@ function ContabilidadContent() {
   const currentMonth = businessDate().slice(0, 7) // YYYY-MM
 
   const [viewMonth, setViewMonth] = useState(currentMonth)
-  const [viewMode, setViewMode] = useState('mes') // 'mes' | 'año' | 'cierres'
+  const [viewMode, setViewMode] = useState('mes') // 'mes' | 'año' | 'cierres' | 'trabajadores'
   const [summary, setSummary] = useState(null)
   const [expenses, setExpenses] = useState([])
   const [withdrawals, setWithdrawals] = useState([])
@@ -740,9 +741,10 @@ function ContabilidadContent() {
     }
   }
 
+  // Al volver de Trabajadores se recarga el mes: un pago puede haber creado una extracción o un gasto.
   useEffect(() => {
-    loadMonth(viewMonth)
-  }, [viewMonth])
+    if (viewMode === 'mes') loadMonth(viewMonth)
+  }, [viewMonth, viewMode])
   // Los gastos y el resumen son offline-capables: al confirmarse la subida de
   // una operación (o llegar una página del snapshot) se refresca en silencio.
   useLocalRefresh(() => loadMonth(viewMonth, { silent: true }))
@@ -940,9 +942,9 @@ function ContabilidadContent() {
         <h2 className="text-2xl font-bold text-gray-900">Contabilidad</h2>
       </div>
 
-      {/* Navegación de mes / año / cierres (los cierres no navegan por mes) */}
-      <div className={`flex items-center mb-6 ${viewMode === 'cierres' ? 'justify-center' : 'justify-between'}`}>
-        {viewMode !== 'cierres' && (
+      {/* Navegación de mes / año / cierres / trabajadores (cierres y trabajadores no navegan por mes) */}
+      <div className={`flex items-center mb-6 ${viewMode === 'cierres' || viewMode === 'trabajadores' ? 'justify-center' : 'justify-between'}`}>
+        {viewMode !== 'cierres' && viewMode !== 'trabajadores' && (
           <button
             onClick={() => goMonth(-1)}
             disabled={loading}
@@ -952,16 +954,17 @@ function ContabilidadContent() {
           </button>
         )}
         <div className="flex flex-col items-center gap-2">
-          {viewMode !== 'cierres' && (
+          {viewMode !== 'cierres' && viewMode !== 'trabajadores' && (
             <p className="font-semibold text-gray-900 capitalize">
               {viewMode === 'año' ? viewYear : (viewMonth ? monthLabel(viewMonth) : '—')}
             </p>
           )}
+          {/* Cuatro píldoras: px-2 en móvil para que quepan en 360 px */}
           <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1">
             <button
               onClick={() => setViewMode('mes')}
               aria-pressed={viewMode === 'mes'}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+              className={`px-1.5 sm:px-3 py-1 whitespace-nowrap rounded-lg text-xs font-semibold transition-colors ${
                 viewMode === 'mes' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
@@ -970,7 +973,7 @@ function ContabilidadContent() {
             <button
               onClick={() => setViewMode('año')}
               aria-pressed={viewMode === 'año'}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+              className={`px-1.5 sm:px-3 py-1 whitespace-nowrap rounded-lg text-xs font-semibold transition-colors ${
                 viewMode === 'año' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
@@ -979,15 +982,24 @@ function ContabilidadContent() {
             <button
               onClick={() => setViewMode('cierres')}
               aria-pressed={viewMode === 'cierres'}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+              className={`px-1.5 sm:px-3 py-1 whitespace-nowrap rounded-lg text-xs font-semibold transition-colors ${
                 viewMode === 'cierres' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
               Cierres
             </button>
+            <button
+              onClick={() => setViewMode('trabajadores')}
+              aria-pressed={viewMode === 'trabajadores'}
+              className={`px-1.5 sm:px-3 py-1 whitespace-nowrap rounded-lg text-xs font-semibold transition-colors ${
+                viewMode === 'trabajadores' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              Trabajadores
+            </button>
           </div>
         </div>
-        {viewMode !== 'cierres' && (
+        {viewMode !== 'cierres' && viewMode !== 'trabajadores' && (
           <button
             onClick={() => goMonth(1)}
             disabled={nextDisabled || loading}
@@ -1000,6 +1012,8 @@ function ContabilidadContent() {
 
       {viewMode === 'cierres' ? (
         <CierresView />
+      ) : viewMode === 'trabajadores' ? (
+        <Trabajadores />
       ) : viewMode === 'año' ? (
         <YearView
           year={viewYear}

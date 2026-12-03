@@ -646,6 +646,25 @@ test('gasto offline: tasa congelada de la tienda, categoría y resumen contable'
   assert.equal(again.kind, 'noop')
 })
 
+test('salarios de la caja cuentan en el desglose por categoría igual que un gasto, una sola vez', () => {
+  const at = '2026-09-15 12:00:00'
+  const data = { ...emptyData(), expenses: [
+    { id: 9, client_expense_id: 'e9', created_at: at, method: 'efectivo', amount: 100, concept: 'Salario fuera', category: 'salarios', cup_amount: null, voided_at: null },
+  ], cash_withdrawals: [
+    { id: 1, created_at: at, method: 'efectivo', amount: 300, kind: 'negocio', category: 'salarios', cup_amount: null, voided_at: null },
+    { id: 2, created_at: at, method: 'USD', amount: 10, kind: 'negocio', category: 'salarios', cup_amount: 4000, voided_at: null },
+    // No cuentan: anulado, otro apartado, sin categoría de salario
+    { id: 3, created_at: at, method: 'efectivo', amount: 70, kind: 'negocio', category: 'salarios', cup_amount: null, voided_at: '2026-09-16 09:00:00' },
+    { id: 4, created_at: at, method: 'efectivo', amount: 50, kind: 'mercancia', category: 'salarios', cup_amount: null, voided_at: null },
+    { id: 5, created_at: at, method: 'efectivo', amount: 80, kind: 'negocio', category: null, cup_amount: null, voided_at: null },
+  ] }
+  const summary = monthlyAccounting(data, '2026-09')
+  assert.deepEqual(summary.totals.category_totals, { salarios: { cup: 4400, usd: 10, eur: 0 } })
+  // El negocio sin categoría (id 5) sí resta del resultado, pero no aparece en salarios
+  assert.equal(summary.totals.expenses_cup, 4480, 'la extracción de caja resta una vez, igual que el gasto')
+  assert.equal(summary.totals.merchandise_cup, 50)
+})
+
 test('gasto en divisa sin tasa no resta del resultado y se avisa', () => {
   const state = fixture()
   add(state, 'POST', '/api/accounting/expenses', { method: 'EUR', amount: 20, concept: 'Gasto sin tasa' })

@@ -82,7 +82,7 @@ async function monthAccounting(db, userId, bounds) {
 
   // Extracciones no anuladas
   const withdrawalsResult = await db.execute({
-    sql: `SELECT created_at, method, amount, kind, cup_amount FROM cash_withdrawals
+    sql: `SELECT created_at, method, amount, kind, category, cup_amount FROM cash_withdrawals
           WHERE user_id = ? AND created_at >= ? AND created_at < ? AND voided_at IS NULL
           ORDER BY created_at ASC`,
     args: [userId, bounds.start, bounds.end],
@@ -100,10 +100,16 @@ async function monthAccounting(db, userId, bounds) {
     return expensesByDay.get(date);
   };
 
-  // Desglose "¿a qué se va el dinero?" por categoría de gasto. Las categorías
-  // son solo de la tabla expenses; las extracciones clasificadas como gasto del
-  // negocio no tienen categoría propia (son de caja) y quedan fuera del desglose.
+  // Desglose "¿a qué se va el dinero?" por categoría de gasto. De las extracciones
+  // 'negocio' solo entran las que traen categoría (los salarios pagados desde la caja).
   const categoryTotals = new Map();
+  const addCategory = (category, cup, usd, eur) => {
+    const byCategory = categoryTotals.get(category) || { cup: 0, usd: 0, eur: 0 };
+    byCategory.cup = round2(byCategory.cup + cup);
+    byCategory.usd = round2(byCategory.usd + usd);
+    byCategory.eur = round2(byCategory.eur + eur);
+    categoryTotals.set(category, byCategory);
+  };
   let missingRateCount = 0;
 
   for (const row of expensesResult.rows) {
@@ -117,11 +123,7 @@ async function monthAccounting(db, userId, bounds) {
     d.expenses_eur += classified.eur;
     if (classified.usd + classified.eur > 0 && !converted) missingRateCount += 1;
     const category = EXPENSE_CATEGORIES.includes(row.category) ? row.category : 'sin_categoria';
-    const byCategory = categoryTotals.get(category) || { cup: 0, usd: 0, eur: 0 };
-    byCategory.cup = round2(byCategory.cup + classified.cup + converted);
-    byCategory.usd = round2(byCategory.usd + classified.usd);
-    byCategory.eur = round2(byCategory.eur + classified.eur);
-    categoryTotals.set(category, byCategory);
+    addCategory(category, classified.cup + converted, classified.usd, classified.eur);
   }
 
   let unclassifiedCount = 0;
@@ -138,6 +140,10 @@ async function monthAccounting(db, userId, bounds) {
       d.expenses_cup += classified.cup + round2(row.cup_amount || 0);
       d.expenses_usd += classified.usd;
       d.expenses_eur += classified.eur;
+      // Un pago de salario sacado de la caja es un gasto más: va a su categoría igual que un gasto.
+      if (EXPENSE_CATEGORIES.includes(row.category)) {
+        addCategory(row.category, classified.cup + round2(row.cup_amount || 0), classified.usd, classified.eur);
+      }
     } else if (row.kind === 'mercancia') {
       d.merchandise_cup += classified.cup;
     } else if (row.kind === 'personal') {
@@ -803,6 +809,8 @@ router.get('/closes/:id/export', requireOwner, asyncHandler(async (req, res) => 
   await workbook.xlsx.write(res);
   res.end();
 }));
+
+router.use('/workers', require('./workers'));
 
 module.exports = router;
 module.exports.monthAccounting = monthAccounting;

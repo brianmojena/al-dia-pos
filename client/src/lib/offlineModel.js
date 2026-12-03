@@ -657,6 +657,13 @@ export function monthlyAccounting(data, month) {
     return expensesByDay.get(date)
   }
   const categoryTotals = new Map()
+  const addCategory = (category, cup, usd, eur) => {
+    const byCategory = categoryTotals.get(category) || { cup: 0, usd: 0, eur: 0 }
+    byCategory.cup = round(byCategory.cup + cup)
+    byCategory.usd = round(byCategory.usd + usd)
+    byCategory.eur = round(byCategory.eur + eur)
+    categoryTotals.set(category, byCategory)
+  }
   let missingRateCount = 0
   for (const row of data.expenses || []) {
     if (row.voided_at) continue
@@ -670,11 +677,7 @@ export function monthlyAccounting(data, month) {
     d.expenses_eur += classified.eur
     if (classified.usd + classified.eur > 0 && !converted) missingRateCount++
     const category = EXPENSE_CATEGORIES.includes(row.category) ? row.category : 'sin_categoria'
-    const byCategory = categoryTotals.get(category) || { cup: 0, usd: 0, eur: 0 }
-    byCategory.cup = round(byCategory.cup + classified.cup + converted)
-    byCategory.usd = round(byCategory.usd + classified.usd)
-    byCategory.eur = round(byCategory.eur + classified.eur)
-    categoryTotals.set(category, byCategory)
+    addCategory(category, classified.cup + converted, classified.usd, classified.eur)
   }
   let unclassifiedCount = 0
   for (const row of data.cash_withdrawals || []) {
@@ -688,6 +691,8 @@ export function monthlyAccounting(data, month) {
       d.expenses_cup += classified.cup + round(row.cup_amount || 0)
       d.expenses_usd += classified.usd
       d.expenses_eur += classified.eur
+      // Salarios pagados desde la caja: como un gasto, pero solo si trae categoría
+      if (EXPENSE_CATEGORIES.includes(row.category)) addCategory(row.category, classified.cup + round(row.cup_amount || 0), classified.usd, classified.eur)
     } else if (row.kind === 'mercancia') {
       d.merchandise_cup += classified.cup
     } else if (row.kind === 'personal') {
