@@ -195,7 +195,7 @@ export default function Caja() {
   const field = 'w-full border border-gray-200 rounded-xl px-4 py-3 text-base focus:outline-none focus:border-[#007AFF] focus:ring-1 focus:ring-[#007AFF] transition-colors'
 
   return (
-    <div className="p-5 md:p-8 max-w-2xl mx-auto pb-24 md:pb-8">
+    <div className="p-4 sm:p-5 md:p-8 max-w-2xl mx-auto pb-24 md:pb-8">
       <div className="flex items-center justify-between mb-5">
         <h2 className="text-2xl font-bold text-gray-900">Cierre de caja</h2>
         {history.length > 0 && (
@@ -225,7 +225,7 @@ export default function Caja() {
         </div>
       ) : (
         <>
-        <form onSubmit={handleSubmit} className="bg-white rounded-2xl shadow-sm p-6 mb-6">
+        <form onSubmit={handleSubmit} className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 mb-6">
           {/* El aviso de conteo a ciegas es parte del producto, no decoración:
               es lo que le da valor al arqueo frente al dueño. */}
           <div className="flex items-start gap-2.5 bg-blue-50 text-[#007AFF] rounded-xl px-4 py-3 mb-5">
@@ -272,7 +272,7 @@ export default function Caja() {
                     setWithdrawalNote('')
                     setWithdrawalError('')
                   }}
-                  className="w-full text-sm font-semibold text-[#007AFF] hover:bg-blue-100 py-2 rounded-lg transition-colors"
+                  className="w-full text-sm font-semibold text-[#007AFF] hover:bg-blue-100 min-h-[40px] py-2 rounded-lg transition-colors"
                 >
                   + Anotar salida de efectivo
                 </button>
@@ -289,7 +289,7 @@ export default function Caja() {
                         <button
                           type="button"
                           onClick={() => handleVoidWithdrawal(w.client_withdrawal_id)}
-                          className="text-xs text-red-500 hover:text-red-700 font-semibold transition-colors flex-shrink-0"
+                          className="min-h-[40px] px-2 text-xs text-red-500 hover:text-red-700 font-semibold transition-colors flex-shrink-0"
                         >
                           Anular
                         </button>
@@ -321,7 +321,7 @@ export default function Caja() {
 
             {foreignFields.length > 0 && (
               <div>
-                <div className={`grid gap-3 ${foreignFields.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                <div className={`grid items-end gap-3 ${foreignFields.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   {foreignFields.map((currency) => (
                     <div key={currency}>
                       <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5 block">
@@ -373,13 +373,13 @@ export default function Caja() {
         {/* Modal de salida de efectivo */}
         {withdrawalModal && !isOwner && (
           <div className="fixed inset-0 bg-black/20 flex items-end sm:items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-2xl w-full max-w-md shadow-lg">
+            <div className="bg-white rounded-2xl w-full max-w-md shadow-lg max-h-full overflow-y-auto">
               <div className="flex items-center justify-between p-5 border-b border-gray-100">
                 <h3 className="font-semibold text-gray-900">Anotar salida de efectivo</h3>
                 <button
                   type="button"
                   onClick={() => setWithdrawalModal(false)}
-                  className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors"
+                  className="p-[11px] hover:bg-gray-100 rounded-lg transition-colors"
                 >
                   <X size={18} className="text-gray-500" />
                 </button>
@@ -414,7 +414,7 @@ export default function Caja() {
                     onChange={(e) => setWithdrawalNote(e.target.value)}
                     placeholder="Ej: pagué al proveedor del café"
                     maxLength={200}
-                    className="w-full px-4 py-3 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                    className="w-full px-4 py-3 text-base rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-300"
                   />
                   <p className="text-[11px] text-gray-400 mt-1.5">
                     Mínimo 3 caracteres
@@ -520,7 +520,7 @@ export default function Caja() {
                 onClick={() => setDetailClose(c)}
                 aria-label={`Ver detalle del cierre del ${fmtDateTime(c.closed_at)}`}
                 key={c.id}
-                className={`w-full text-left flex items-center justify-between px-5 py-4 hover:bg-gray-50 transition-colors ${
+                className={`w-full text-left flex items-center justify-between gap-3 px-5 py-4 hover:bg-gray-50 transition-colors ${
                   idx < history.length - 1 ? 'border-b border-gray-50' : ''
                 }`}
               >
@@ -657,14 +657,14 @@ export function CashCloseDetail({ close, isOwner, onBack, onSaved }) {
     </div>
   )
 
-  if (loading) return <div className="p-5 md:p-8 max-w-2xl mx-auto"><div className="flex items-center gap-3 mb-5"><button onClick={onBack} className="p-2 -ml-2 rounded-xl hover:bg-gray-100 text-gray-400"><ArrowLeft size={20} /></button><h2 className="text-2xl font-bold">Detalle del cierre</h2></div><p className="py-16 text-center text-gray-400">Cargando cierre…</p></div>
+  if (loading) return <div className="p-5 md:p-8 max-w-2xl mx-auto"><div className="flex items-center gap-3 mb-5"><button onClick={onBack} className="p-2.5 -ml-2 rounded-xl hover:bg-gray-100 text-gray-400"><ArrowLeft size={20} /></button><h2 className="text-2xl font-bold">Detalle del cierre</h2></div><p className="py-16 text-center text-gray-400">Cargando cierre…</p></div>
 
-  if (loadError) return <div className="p-5 md:p-8 max-w-2xl mx-auto"><div className="flex items-center gap-3 mb-5"><button onClick={onBack} className="p-2 -ml-2 rounded-xl hover:bg-gray-100 text-gray-400"><ArrowLeft size={20} /></button><h2 className="text-2xl font-bold">Detalle del cierre</h2></div><div className="bg-red-50 text-red-700 rounded-xl p-4 text-sm"><p>{loadError}</p><button onClick={fetchDetail} className="underline font-semibold mt-3">Reintentar</button></div></div>
+  if (loadError) return <div className="p-5 md:p-8 max-w-2xl mx-auto"><div className="flex items-center gap-3 mb-5"><button onClick={onBack} className="p-2.5 -ml-2 rounded-xl hover:bg-gray-100 text-gray-400"><ArrowLeft size={20} /></button><h2 className="text-2xl font-bold">Detalle del cierre</h2></div><div className="bg-red-50 text-red-700 rounded-xl p-4 text-sm"><p>{loadError}</p><button onClick={fetchDetail} className="underline font-semibold mt-3">Reintentar</button></div></div>
 
   return (
     <div className="p-5 md:p-8 max-w-2xl mx-auto pb-32 md:pb-8">
       <div className="flex items-center gap-3 mb-5">
-        <button onClick={onBack} className="p-2 -ml-2 rounded-xl hover:bg-gray-100 text-gray-400"><ArrowLeft size={20} /></button>
+        <button onClick={onBack} className="p-2.5 -ml-2 rounded-xl hover:bg-gray-100 text-gray-400"><ArrowLeft size={20} /></button>
         <h2 className="text-2xl font-bold text-gray-900">Detalle del cierre</h2>
       </div>
 
@@ -679,7 +679,7 @@ export function CashCloseDetail({ close, isOwner, onBack, onSaved }) {
             <p className="text-xs text-gray-400 mt-1">Abierto: {fmtDateTime(detail.opened_at)} · {detail.sales_count} {detail.sales_count === 1 ? 'venta' : 'ventas'}</p>
             {detail.corrected_at && <p className="text-xs text-[#007AFF] mt-1">Corregido</p>}
           </div>
-          {isOwner && !pending && !editing && <button onClick={beginEdit} className="px-3 py-2 text-xs font-semibold text-[#007AFF] hover:bg-blue-50 rounded-lg">Corregir</button>}
+          {isOwner && !pending && !editing && <button onClick={beginEdit} className="min-h-[40px] px-3 py-2 text-xs font-semibold text-[#007AFF] hover:bg-blue-50 rounded-lg">Corregir</button>}
         </div>
         {editing ? (
           <div className="space-y-3 mt-4">
@@ -771,11 +771,11 @@ function ResultCard({ result, onNew }) {
 
   return (
     <div className="mb-6">
-      <div className={`${tone.bg} ${tone.shadow} text-white rounded-3xl p-7 text-center shadow-lg mb-4`}>
+      <div className={`${tone.bg} ${tone.shadow} text-white rounded-3xl p-5 sm:p-7 text-center shadow-lg mb-4`}>
         <tone.Icon size={34} className="mx-auto mb-2 opacity-90" />
         <p className="font-semibold opacity-90">{tone.label}</p>
         {!square && (
-          <p className="text-5xl font-bold mt-1 tracking-tight">{fmt(Math.abs(result.difference))}</p>
+          <p className="text-4xl sm:text-5xl break-words font-bold mt-1 tracking-tight">{fmt(Math.abs(result.difference))}</p>
         )}
       </div>
 
@@ -858,9 +858,9 @@ function ResultCard({ result, onNew }) {
 
 function Row({ label, value, muted, strong, tone }) {
   return (
-    <div className="flex justify-between items-center">
+    <div className="flex justify-between items-center gap-3">
       <span className={`text-sm ${muted ? 'text-gray-400' : 'text-gray-600'}`}>{label}</span>
-      <span className={`${strong ? 'text-lg font-bold' : 'text-sm font-semibold'} ${tone || 'text-gray-900'}`}>
+      <span className={`text-right ${strong ? 'text-lg font-bold' : 'text-sm font-semibold'} ${tone || 'text-gray-900'}`}>
         {value}
       </span>
     </div>

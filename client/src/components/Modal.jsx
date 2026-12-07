@@ -21,10 +21,10 @@ export default function Modal({ title, onClose, children }) {
       aria-label={title}
       className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4"
     >
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl max-h-[90vh] overflow-auto">
-        <div className="flex justify-between items-center px-6 py-5 border-b border-gray-100">
-          <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
-          <button onClick={onClose} aria-label="Cerrar" className="p-2 hover:bg-gray-100 rounded-xl">
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl max-h-full overflow-auto">
+        <div className="flex justify-between items-center gap-3 px-4 sm:px-6 py-3 sm:py-5 border-b border-gray-100">
+          <h3 className="min-w-0 break-words text-lg font-semibold text-gray-900">{title}</h3>
+          <button onClick={onClose} aria-label="Cerrar" className="shrink-0 p-2.5 hover:bg-gray-100 rounded-xl">
             <X size={20} className="text-gray-500" />
           </button>
         </div>

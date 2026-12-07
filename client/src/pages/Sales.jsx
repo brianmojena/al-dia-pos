@@ -99,8 +99,8 @@ function CashierSalesHistory() {
                 {expanded && <div className="px-5 pb-4 bg-gray-50/70">
                   {!detail ? <p className="text-xs text-gray-400 py-2">Cargando detalle…</p> : detail.items.map((item) => (
                     <div key={item.id} className="flex justify-between gap-4 py-2 border-b border-gray-100 last:border-0 text-xs">
-                      <span className="text-gray-600">{item.quantity} × {item.product_name}</span>
-                      <span className="text-gray-700 font-medium">{fmt(item.quantity * item.unit_price)}</span>
+                      <span className="min-w-0 break-words text-gray-600">{item.quantity} × {item.product_name}</span>
+                      <span className="flex-shrink-0 text-gray-700 font-medium">{fmt(item.quantity * item.unit_price)}</span>
                     </div>
                   ))}
                 </div>}
@@ -330,7 +330,7 @@ function HistorialPorMes() {
 
   return (
     <div className="p-5 md:p-8 max-w-2xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
         <h2 className="text-2xl font-bold text-gray-900">Historial</h2>
       </div>
 
@@ -340,7 +340,7 @@ function HistorialPorMes() {
         <button
           onClick={() => goMonth(-1)}
           disabled={!viewMonth || loading}
-          className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          className="p-2.5 rounded-xl hover:bg-gray-100 text-gray-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
         >
           <ChevronLeft size={20} />
         </button>
@@ -350,7 +350,7 @@ function HistorialPorMes() {
         <button
           onClick={() => goMonth(1)}
           disabled={nextDisabled || loading}
-          className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          className="p-2.5 rounded-xl hover:bg-gray-100 text-gray-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
         >
           <ChevronRight size={20} />
         </button>
@@ -414,7 +414,7 @@ function MonthSummary({ totals }) {
         </span>
       </div>
       <p className="text-3xl font-bold text-gray-900 mb-4">{fmt(totals.total)}</p>
-      <div className={`grid ${totals.foreign_total ? 'grid-cols-4' : 'grid-cols-3'} gap-3 pt-3 border-t border-gray-100 text-center`}>
+      <div className={`grid ${totals.foreign_total ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'} gap-3 pt-3 border-t border-gray-100 text-center`}>
         <div>
           <p className="text-[11px] text-gray-400 mb-0.5">Efectivo</p>
           <p className="text-sm font-semibold text-gray-800">{fmt(totals.cash_total)}</p>
@@ -645,7 +645,7 @@ function StockMovements({ date, refreshKey }) {
             idx < movements.length - 1 ? 'border-b border-gray-50' : ''
           }`}
         >
-          <div className="flex-1">
+          <div className="flex-1 min-w-0 break-words">
             <p className="text-sm font-medium text-gray-900">
               {m.type === 'stock_entry'
                 ? m.product_name
@@ -729,8 +729,8 @@ function DayDetail({ date, sales, loading, error, expandedId, details, onToggle,
         <ArrowLeft size={16} /> Historial
       </button>
 
-      <div className="flex items-center justify-between mb-6 gap-2">
-        <h2 className="text-2xl font-bold text-gray-900 capitalize truncate">{dayLabel(date)}</h2>
+      <div className="flex flex-wrap items-center justify-between mb-6 gap-2">
+        <h2 className="text-2xl font-bold text-gray-900 capitalize">{dayLabel(date)}</h2>
         {sales.length > 0 && (
           <span className="text-sm text-gray-500 flex-shrink-0">{sales.length} ventas · {fmt(total)}</span>
         )}
@@ -759,7 +759,7 @@ function DayDetail({ date, sales, loading, error, expandedId, details, onToggle,
             <div key={sale.id}>
               <button
                 onClick={() => onToggle(sale.id)}
-                className={`w-full flex items-center justify-between px-5 py-4 hover:bg-gray-50/80 transition-colors text-left ${
+                className={`w-full flex items-center justify-between gap-2 px-4 sm:px-5 py-4 hover:bg-gray-50/80 transition-colors text-left ${
                   idx < sales.length - 1 || expandedId === sale.id ? 'border-b border-gray-50' : ''
                 }`}
               >
@@ -772,7 +772,7 @@ function DayDetail({ date, sales, loading, error, expandedId, details, onToggle,
                     )}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 min-w-0">
                   <PaymentBadge sale={sale} />
                   <span className="font-bold text-gray-900">{fmt(sale.total)}</span>
                   {expandedId === sale.id
@@ -788,12 +788,12 @@ function DayDetail({ date, sales, loading, error, expandedId, details, onToggle,
                       <ForeignDetail sale={sale} />
                       <div className="space-y-2 mb-3">
                         {details[sale.id].items.map((item) => (
-                          <div key={item.id} className="flex justify-between text-sm">
-                            <span className="text-gray-600">
+                          <div key={item.id} className="flex justify-between gap-3 text-sm">
+                            <span className="min-w-0 break-words text-gray-600">
                               {item.product_name}
                               <span className="text-gray-400"> × {item.quantity}</span>
                             </span>
-                            <span className="font-medium text-gray-800">
+                            <span className="flex-shrink-0 font-medium text-gray-800">
                               {fmt(item.unit_price * item.quantity)}
                             </span>
                           </div>
@@ -896,7 +896,7 @@ function ElectronHistorial() {
 
   return (
     <div className="p-5 md:p-8 max-w-2xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
         <h2 className="text-2xl font-bold text-gray-900">Historial</h2>
         {sales.length > 0 && (
           <span className="text-sm text-gray-500">{sales.length} ventas · {fmt(totalAll)}</span>
@@ -926,7 +926,7 @@ function ElectronHistorial() {
                     <div key={sale.id}>
                       <button
                         onClick={() => toggleExpand(sale.id)}
-                        className={`w-full flex items-center justify-between px-5 py-4 hover:bg-gray-50/80 transition-colors text-left ${
+                        className={`w-full flex items-center justify-between gap-2 px-4 sm:px-5 py-4 hover:bg-gray-50/80 transition-colors text-left ${
                           idx < daySales.length - 1 || expandedId === sale.id ? 'border-b border-gray-50' : ''
                         }`}
                       >
@@ -939,7 +939,7 @@ function ElectronHistorial() {
                             )}
                           </p>
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 min-w-0">
                           <PaymentBadge sale={sale} />
                           <span className="font-bold text-gray-900">{fmt(sale.total)}</span>
                           {expandedId === sale.id
@@ -955,12 +955,12 @@ function ElectronHistorial() {
                               <ForeignDetail sale={sale} />
                               <div className="space-y-2 mb-3">
                                 {details[sale.id].items.map((item) => (
-                                  <div key={item.id} className="flex justify-between text-sm">
-                                    <span className="text-gray-600">
+                                  <div key={item.id} className="flex justify-between gap-3 text-sm">
+                                    <span className="min-w-0 break-words text-gray-600">
                                       {item.product_name}
                                       <span className="text-gray-400"> × {item.quantity}</span>
                                     </span>
-                                    <span className="font-medium text-gray-800">
+                                    <span className="flex-shrink-0 font-medium text-gray-800">
                                       {fmt(item.unit_price * item.quantity)}
                                     </span>
                                   </div>

@@ -943,7 +943,7 @@ function ContabilidadContent() {
       </div>
 
       {/* Navegación de mes / año / cierres / trabajadores (cierres y trabajadores no navegan por mes) */}
-      <div className={`flex items-center mb-6 ${viewMode === 'cierres' || viewMode === 'trabajadores' ? 'justify-center' : 'justify-between'}`}>
+      <div className={`flex items-center gap-2 mb-6 ${viewMode === 'cierres' || viewMode === 'trabajadores' ? 'justify-center' : 'justify-between'}`}>
         {viewMode !== 'cierres' && viewMode !== 'trabajadores' && (
           <button
             onClick={() => goMonth(-1)}
@@ -953,18 +953,18 @@ function ContabilidadContent() {
             <ChevronLeft size={20} />
           </button>
         )}
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-2 min-w-0">
           {viewMode !== 'cierres' && viewMode !== 'trabajadores' && (
             <p className="font-semibold text-gray-900 capitalize">
               {viewMode === 'año' ? viewYear : (viewMonth ? monthLabel(viewMonth) : '—')}
             </p>
           )}
           {/* Cuatro píldoras: px-2 en móvil para que quepan en 360 px */}
-          <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1">
+          <div className="flex flex-wrap justify-center items-center gap-1 bg-gray-100 rounded-xl p-1 max-w-full">
             <button
               onClick={() => setViewMode('mes')}
               aria-pressed={viewMode === 'mes'}
-              className={`px-1.5 sm:px-3 py-1 whitespace-nowrap rounded-lg text-xs font-semibold transition-colors ${
+              className={`px-1.5 sm:px-3 py-1 min-h-[40px] whitespace-nowrap rounded-lg text-xs font-semibold transition-colors ${
                 viewMode === 'mes' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
@@ -973,7 +973,7 @@ function ContabilidadContent() {
             <button
               onClick={() => setViewMode('año')}
               aria-pressed={viewMode === 'año'}
-              className={`px-1.5 sm:px-3 py-1 whitespace-nowrap rounded-lg text-xs font-semibold transition-colors ${
+              className={`px-1.5 sm:px-3 py-1 min-h-[40px] whitespace-nowrap rounded-lg text-xs font-semibold transition-colors ${
                 viewMode === 'año' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
@@ -982,7 +982,7 @@ function ContabilidadContent() {
             <button
               onClick={() => setViewMode('cierres')}
               aria-pressed={viewMode === 'cierres'}
-              className={`px-1.5 sm:px-3 py-1 whitespace-nowrap rounded-lg text-xs font-semibold transition-colors ${
+              className={`px-1.5 sm:px-3 py-1 min-h-[40px] whitespace-nowrap rounded-lg text-xs font-semibold transition-colors ${
                 viewMode === 'cierres' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
@@ -991,7 +991,7 @@ function ContabilidadContent() {
             <button
               onClick={() => setViewMode('trabajadores')}
               aria-pressed={viewMode === 'trabajadores'}
-              className={`px-1.5 sm:px-3 py-1 whitespace-nowrap rounded-lg text-xs font-semibold transition-colors ${
+              className={`px-1.5 sm:px-3 py-1 min-h-[40px] whitespace-nowrap rounded-lg text-xs font-semibold transition-colors ${
                 viewMode === 'trabajadores' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >

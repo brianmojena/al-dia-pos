@@ -82,7 +82,7 @@ export default function MixedPayment({ total, transferLimit, fmt, disabled, onCo
         <button
           type="button"
           onClick={() => startEdit(side)}
-          className="mt-1 text-lg font-bold text-gray-900 underline decoration-dotted decoration-gray-300 underline-offset-4"
+          className="mt-1 min-h-[40px] text-lg font-bold text-gray-900 underline decoration-dotted decoration-gray-300 underline-offset-4"
           title="Toca para escribir el monto exacto"
         >
           {fmt(value)}
@@ -119,7 +119,7 @@ export default function MixedPayment({ total, transferLimit, fmt, disabled, onCo
       <button
         onClick={confirm}
         disabled={disabled}
-        className="w-full mt-4 bg-gray-900 text-white py-4 rounded-2xl font-bold text-lg active:scale-95 transition-all disabled:opacity-50"
+        className="w-full mt-4 bg-gray-900 text-white px-3 py-4 rounded-2xl font-bold text-lg active:scale-95 transition-all disabled:opacity-50"
       >
         {confirmLabel}
       </button>

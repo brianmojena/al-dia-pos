@@ -23,6 +23,15 @@ body {
 /* Slider del cobro mixto: el fondo lo pinta el componente (azul lo que se
    transfiere, verde lo que va en efectivo); aquí solo la forma. Sin
    appearance: none el navegador dibuja su propia pista encima del degradado. */
+/* iOS hace zoom al enfocar un campo con menos de 16px; solo en pantallas pequeñas. */
+@media (max-width: 1023px), (pointer: coarse) {
+  input.text-sm, input.text-xs,
+  select.text-sm, select.text-xs,
+  textarea.text-sm, textarea.text-xs {
+    font-size: 16px;
+  }
+}
+
 .split-slider {
   -webkit-appearance: none;
   appearance: none;

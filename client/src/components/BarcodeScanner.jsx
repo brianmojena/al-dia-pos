@@ -98,15 +98,15 @@ export function BarcodeScanner({ title = 'Escanear código de barras', onScan, o
   return (
     <div role="dialog" aria-modal="true" aria-label={title}
       className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl max-h-[92vh] overflow-auto safe-area-bottom">
-        <div className="flex justify-between items-center px-6 py-5 border-b border-gray-100">
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl max-h-full overflow-auto safe-area-bottom">
+        <div className="flex justify-between items-center gap-3 px-4 sm:px-6 py-3 sm:py-5 border-b border-gray-100">
           <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
-          <button onClick={onClose} aria-label="Cerrar" className="p-2 hover:bg-gray-100 rounded-xl">
+          <button onClick={onClose} aria-label="Cerrar" className="shrink-0 p-2.5 hover:bg-gray-100 rounded-xl">
             <X size={20} className="text-gray-500" />
           </button>
         </div>
-        <div className="px-6 py-5 space-y-4">
-          <div className="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
+        <div className="px-4 sm:px-6 py-4 sm:py-5 space-y-4">
+          <div className="relative rounded-xl overflow-hidden bg-black aspect-[4/3] w-full max-h-[45vh]">
             <video ref={videoRef} muted autoPlay className="absolute inset-0 w-full h-full object-cover" />
             {status !== 'error' && (
               <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
@@ -134,7 +134,7 @@ export function BarcodeScanner({ title = 'Escanear código de barras', onScan, o
               onChange={(e) => setManual(e.target.value)}
               placeholder="Escribe el código a mano…"
               aria-label="Código de barras a mano"
-              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-base focus:outline-none focus:border-[#007AFF] focus:ring-1 focus:ring-[#007AFF] transition-colors"
+              className="w-full min-w-0 border border-gray-200 rounded-xl px-4 py-3 text-base focus:outline-none focus:border-[#007AFF] focus:ring-1 focus:ring-[#007AFF] transition-colors"
             />
             <button
               type="submit"

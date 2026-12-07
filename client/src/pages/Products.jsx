@@ -2,15 +2,15 @@ import { useLocalRefresh } from '../lib/useLocalRefresh.js'
 import { useBusinessDayRefresh } from '../lib/useBusinessDayRefresh.js'
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Pencil, Trash2, X, Package, ClipboardCheck, Upload, Info, AlertTriangle, ScanLine } from 'lucide-react'
+import { Plus, Pencil, Trash2, X, Package, ClipboardCheck, Upload, Info, AlertTriangle, ScanLine, PackagePlus } from 'lucide-react'
 import { apiFetch, isElectron } from '../lib/api'
 import { deleteStockEntry } from '../lib/stockEntryDeletion'
 import { useAuth } from '../context/AuthContext'
+import { planOf } from '../lib/plans'
 import { accountLabel } from '../lib/accountLabel'
 import { UNITS, formatQty, priceSuffix, hasPack, formatPackStock } from '../lib/units'
 import { productDayStockValues } from '../lib/dailyStock'
 import { businessDate } from '../lib/offlineModel'
-import ProductDayStock from '../components/ProductDayStock.jsx'
 import BarcodeScanner from '../components/BarcodeScanner.jsx'
 import { localSyncStatus, syncOffline } from '../lib/offlineClient.js'
 
@@ -329,6 +329,57 @@ export default function Products() {
     })
   }
 
+  // Compartidos por la tabla (lg+) y las tarjetas (móvil y tablet).
+  const nameBlock = (p) => (
+    <>
+      <span className="font-medium text-gray-900 text-sm">{p.name}</span>
+      {p.barcode && <span className="block text-xs text-gray-400 mt-0.5 font-mono">{p.barcode}</span>}
+      {isOwner && p.created_by_email && p.created_by_email !== user?.email && (
+        <span className="block text-xs text-gray-400 mt-0.5">
+          agregado por {accountLabel(p.created_by_email)}
+        </span>
+      )}
+    </>
+  )
+  const salePrice = (p) => (
+    <>
+      <div>{fmt(p.sale_price)}{priceSuffix(p.unit)}</div>
+      {hasPack(p) && (
+        <div className="text-xs text-gray-400 mt-0.5">paquete ×{p.pack_size} {fmt(p.pack_price)}</div>
+      )}
+    </>
+  )
+  const stockBadge = (p) => (
+    <span className={`text-xs font-semibold px-2.5 py-1 rounded-lg ${
+      p.unit && Number(p.track_stock) !== 1 ? 'bg-gray-100 text-gray-500' :
+      p.stock === 0 ? 'bg-red-50 text-red-600' :
+      p.stock <= 5  ? 'bg-orange-50 text-orange-600' :
+                      'bg-green-50 text-green-700'
+    }`}>
+      {p.unit && Number(p.track_stock) !== 1 ? 'Sin control' : hasPack(p) ? formatPackStock(p.stock, p.pack_size) : formatQty(p.stock, p.unit)}
+    </span>
+  )
+  const rowActions = (p) => (
+    <div className="flex items-center justify-end gap-1">
+      <button
+        onClick={() => openEdit(p)}
+        title={isOwner ? 'Editar producto' : 'Editar precio y stock'}
+        aria-label={isOwner ? 'Editar producto' : 'Editar precio y stock'}
+        className="w-11 h-11 lg:w-auto lg:h-auto lg:p-2 flex items-center justify-center hover:bg-gray-100 rounded-xl text-gray-400 hover:text-gray-700 transition-colors"
+      >
+        <Pencil size={15} />
+      </button>
+      {isOwner && <button
+        onClick={() => handleDelete(p.id, p.name)}
+        title="Eliminar producto"
+        aria-label="Eliminar producto"
+        className="w-11 h-11 lg:w-auto lg:h-auto lg:p-2 flex items-center justify-center hover:bg-red-50 rounded-xl text-gray-300 hover:text-red-500 transition-colors"
+      >
+        <Trash2 size={15} />
+      </button>}
+    </div>
+  )
+
   if (loading) return (
     <div className="flex items-center justify-center h-full">
       <div className="w-8 h-8 border-2 border-[#007AFF] border-t-transparent rounded-full animate-spin" />
@@ -340,53 +391,61 @@ export default function Products() {
       {/* Header */}
       <div className="flex items-center justify-between mb-5">
         <h2 className="text-2xl font-bold text-gray-900">Productos</h2>
-        <div className="flex items-center gap-2">
-          {/* Importar: solo dueño y solo web — el router local del escritorio
-              no tiene esta ruta todavía. */}
-          {isOwner && !isElectron() && (
-            <Link
-              to="/products/importar"
-              title="Importar desde Excel"
-              className="flex items-center gap-2 bg-white border border-gray-200 text-gray-600 px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-gray-50 active:scale-95 transition-all"
-            >
-              <Upload size={17} />
-              <span className="hidden sm:inline">Importar</span>
-            </Link>
-          )}
-          {isOwner && (
-            <button
-              onClick={openEntries}
-              title="Historial de movimientos de stock"
-              className="flex items-center gap-2 bg-white border border-gray-200 text-gray-600 px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-gray-50 active:scale-95 transition-all"
-            >
-              <Info size={17} />
-              <span className="hidden sm:inline">Entradas</span>
-            </button>
-          )}
+        <button
+          onClick={openNew}
+          className="flex items-center gap-2 bg-[#007AFF] text-white px-5 py-2.5 rounded-xl font-semibold text-sm hover:bg-blue-600 active:scale-95 transition-all"
+        >
+          <Plus size={18} />
+          Nuevo
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-2 mb-4">
+        {/* Importar: solo dueño y solo web — el router local del escritorio
+            no tiene esta ruta todavía. */}
+        {isOwner && !isElectron() && (
           <Link
-            to="/inventario"
-            title="Contar inventario"
-            className="flex items-center gap-2 bg-white border border-gray-200 text-gray-600 px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-gray-50 active:scale-95 transition-all"
+            to="/products/importar"
+            title="Importar desde Excel"
+            className="flex-1 min-w-[8rem] flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-600 px-3 py-2.5 rounded-xl font-semibold text-sm hover:bg-gray-50 active:scale-95 transition-all"
           >
-            <ClipboardCheck size={17} />
-            <span className="hidden sm:inline">Contar</span>
+            <Upload size={17} />
+            <span>Importar</span>
           </Link>
+        )}
+        {isOwner && (
           <button
-            onClick={() => setScanning(true)}
-            title="Escanear un código de barras: si el producto existe se abre para editar, si no se da de alta con el código"
-            className="flex items-center gap-2 bg-white border border-gray-200 text-gray-600 px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-gray-50 active:scale-95 transition-all"
+            onClick={openEntries}
+            title="Historial de movimientos de stock"
+            className="flex-1 min-w-[8rem] flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-600 px-3 py-2.5 rounded-xl font-semibold text-sm hover:bg-gray-50 active:scale-95 transition-all"
           >
-            <ScanLine size={17} />
-            <span className="hidden sm:inline">Escanear</span>
+            <Info size={17} />
+            <span>Entradas</span>
           </button>
-          <button
-            onClick={openNew}
-            className="flex items-center gap-2 bg-[#007AFF] text-white px-5 py-2.5 rounded-xl font-semibold text-sm hover:bg-blue-600 active:scale-95 transition-all"
+        )}
+        <Link
+          to="/inventario"
+          title="Contar inventario"
+          className="flex-1 min-w-[8rem] flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-600 px-3 py-2.5 rounded-xl font-semibold text-sm hover:bg-gray-50 active:scale-95 transition-all"
+        >
+          <ClipboardCheck size={17} />
+          <span>Contar</span>
+        </Link>
+        <button
+          onClick={() => setScanning(true)}
+          title="Escanear un código de barras: si el producto existe se abre para editar, si no se da de alta con el código"
+          className="flex-1 min-w-[8rem] flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-600 px-3 py-2.5 rounded-xl font-semibold text-sm hover:bg-gray-50 active:scale-95 transition-all"
+        >
+          <ScanLine size={17} />
+          <span>Escanear</span>
+        </button>
+        {isOwner && !isElectron() && planOf(user?.plan) === 'enterprise' && (
+          <Link
+            to="/products/cargar"
+            className="flex items-center justify-center gap-2 basis-full bg-blue-50 text-[#007AFF] px-4 py-3 rounded-xl font-semibold text-sm hover:bg-blue-100 active:scale-95 transition-all"
           >
-            <Plus size={18} />
-            Nuevo
-          </button>
-        </div>
+            <PackagePlus size={17} /> Cargar mercancía
+          </Link>
+        )}
       </div>
 
       {!isOwner && (
@@ -414,16 +473,16 @@ export default function Products() {
         value={search}
         onChange={e => setSearch(e.target.value)}
         placeholder="Buscar producto..."
-        className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm mb-4 focus:outline-none focus:border-[#007AFF] focus:ring-1 focus:ring-[#007AFF] transition-colors"
+        className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-base mb-4 focus:outline-none focus:border-[#007AFF] focus:ring-1 focus:ring-[#007AFF] transition-colors"
       />
 
       {/* Modal form */}
       {showEntries && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl max-h-[80vh] flex flex-col">
+          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl max-h-[80dvh] flex flex-col">
             <div className="flex justify-between items-center px-6 py-5 border-b border-gray-100">
               <h3 className="text-lg font-semibold text-gray-900">Movimientos de stock</h3>
-              <button onClick={() => setShowEntries(false)} className="p-2 hover:bg-gray-100 rounded-xl transition-colors">
+              <button onClick={() => setShowEntries(false)} className="p-2.5 hover:bg-gray-100 rounded-xl transition-colors">
                 <X size={20} className="text-gray-500" />
               </button>
             </div>
@@ -440,12 +499,12 @@ export default function Products() {
                       <span className="font-semibold text-gray-900 text-sm">{e.product_name}</span>
                       <span className={`font-bold text-sm ${qty < 0 ? 'text-red-600' : kind.color}`}>{qty > 0 ? '+' : ''}{qty}</span>
                     </div>
-                    <p className="text-xs text-gray-400 mt-0.5">
+                    <p className="text-xs text-gray-400 mt-0.5 break-words">
                       <span className={`font-semibold ${kind.color}`}>{kind.label}</span> · {Number(e.stock_before)} → {Number(e.stock_after)} · {e.account_email || 'cuenta desconocida'} · {new Date(String(e.created_at).replace(' ', 'T') + 'Z').toLocaleString()}
                     </p>
                     {e.reason && <p className="text-xs text-gray-500 italic mt-0.5">«{e.reason}»</p>}
                     {!isElectron() && ['entrada', 'nuevo', 'importacion'].includes(e.kind || 'entrada') && qty > 0 && (
-                      <button type="button" disabled={deletingEntry !== null} onClick={() => deleteEntry(e)} className="mt-2 text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50" aria-label={`Borrar entrada de ${e.product_name}`}>
+                      <button type="button" disabled={deletingEntry !== null} onClick={() => deleteEntry(e)} className="mt-1 min-h-10 text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50" aria-label={`Borrar entrada de ${e.product_name}`}>
                         {deletingEntry === e.id ? 'Borrando...' : 'Borrar entrada'}
                       </button>
                     )}
@@ -464,11 +523,11 @@ export default function Products() {
               <h3 className="text-lg font-semibold text-gray-900">
                 {editing ? (isOwner ? 'Editar producto' : 'Editar precio y stock') : 'Nuevo producto'}
               </h3>
-              <button onClick={closeForm} className="p-2 hover:bg-gray-100 rounded-xl transition-colors">
+              <button onClick={closeForm} className="p-2.5 hover:bg-gray-100 rounded-xl transition-colors">
                 <X size={20} className="text-gray-500" />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 py-5 space-y-4">
+            <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 pt-5 space-y-4">
               <div>
                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5 block">
                   Nombre del producto
@@ -484,7 +543,7 @@ export default function Products() {
                     Código de barras
                   </label>
                   <div className="flex gap-2">
-                    <input placeholder="Escanéalo con la cámara o escríbelo" {...field('barcode')} />
+                    <input placeholder="Escanéalo con la cámara o escríbelo" {...field('barcode')} className={`${field('barcode').className} min-w-0`} />
                     <button
                       type="button"
                       onClick={() => setScanning(true)}
@@ -583,7 +642,7 @@ export default function Products() {
                       <p className="text-xs text-gray-400">
                         Ej.: cajetilla de 20 cigarros o paquete de galletas
                       </p>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-2 gap-3 items-end">
                         <div className="min-w-0">
                           <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5 block">
                             Unidades por paquete *
@@ -633,7 +692,7 @@ export default function Products() {
                   </label>
                 </div>
               )}
-              <div className={editing && !isOwner ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
+              <div className={editing && !isOwner ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3 items-end'}>
                 {(!editing || isOwner) && <div className="min-w-0">
                   <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5 block">
                     Precio compra{form.unit ? ` por ${form.unit}` : hasPack_ ? ' del suelto' : ''}
@@ -677,7 +736,7 @@ export default function Products() {
                       <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5 block">
                         {editing ? 'Stock actual' : 'Stock inicial'}
                       </label>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-2 gap-3 items-end">
                         <div className="min-w-0">
                           <label className="text-xs text-gray-400 mb-1 block">Paquetes</label>
                           <input disabled={!!editing && !isOwner} type="number" min="0" step="1" inputMode="numeric" placeholder="0" {...field('stock_packs')} />
@@ -707,7 +766,7 @@ export default function Products() {
                     {hasPack_ ? '¿Cuántos llegaron?' : `Añadir al stock${form.unit ? ` (${form.unit})` : ''}`}
                   </label>
                   {hasPack_ ? (
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 gap-3 items-end">
                       <div className="min-w-0">
                         <label className="text-xs text-gray-400 mb-1 block">Paquetes</label>
                         <input type="number" min="0" step="1" inputMode="numeric" placeholder="0" {...field('add_stock_packs')} />
@@ -728,7 +787,7 @@ export default function Products() {
                 </div>
               )}
 
-              <div className="sticky bottom-0 bg-white -mx-6 px-6 pt-3 pb-1 border-t border-gray-100">
+              <div className="sticky bottom-0 bg-white -mx-6 px-6 pt-3 pb-4 border-t border-gray-100">
                 {formError && (
                   <div className="flex items-start gap-2 bg-red-50 text-red-600 rounded-xl px-4 py-3 text-sm font-medium mb-3">
                     <AlertTriangle size={16} className="flex-shrink-0 mt-0.5" />
@@ -767,23 +826,54 @@ export default function Products() {
             <p className="text-sm">{products.length === 0 ? 'No hay productos' : 'Sin resultados'}</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="lg:hidden divide-y divide-gray-100">
+            {filtered.map(p => {
+              const day = isOwner ? productDayStockValues(p, dayStock, businessDate()) : null
+              return (
+                <li key={p.id} className="px-4 py-3">
+                  <div className="flex items-start gap-2">
+                    <div className="flex-1 min-w-0 break-words">{nameBlock(p)}</div>
+                    {rowActions(p)}
+                  </div>
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 mt-1 text-sm">
+                    <div className="font-semibold text-gray-900">{salePrice(p)}</div>
+                    {isOwner && <div className="text-gray-400">Compra: {fmt(p.purchase_price)}{priceSuffix(p.unit)}</div>}
+                  </div>
+                  <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
+                    {isOwner ? 'Disponible' : 'Stock'}: {stockBadge(p)}
+                  </div>
+                  {isOwner && (
+                    <p className="text-xs text-gray-400 mt-1.5">
+                      {day?.tracked ? (
+                        <>
+                          Inicial del día: <span className="font-medium text-gray-500">{dayStockLabel(day.opening_stock, p)}</span>
+                          {' · '}Entradas de hoy: <span className="font-semibold text-green-600">{dayStockLabel(day.entries_stock, p)}</span>
+                        </>
+                      ) : 'Sin control de stock'}
+                    </p>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full">
               <thead>
                 <tr className="border-b border-gray-100">
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Producto</th>
+                  <th className="text-left px-3 xl:px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Producto</th>
                   {isOwner && (
-                    <th className="text-right px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider hidden sm:table-cell">Compra</th>
+                    <th className="text-right px-3 xl:px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Compra</th>
                   )}
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Venta</th>
+                  <th className="text-right px-3 xl:px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Venta</th>
                   {isOwner && (
                     <>
-                      <th className="text-right px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider hidden sm:table-cell">Inicial del día</th>
-                      <th className="text-right px-5 py-3 text-xs font-semibold text-green-500 uppercase tracking-wider hidden sm:table-cell">Entradas de hoy</th>
+                      <th className="text-right px-3 xl:px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Inicial del día</th>
+                      <th className="text-right px-3 xl:px-5 py-3 text-xs font-semibold text-green-500 uppercase tracking-wider">Entradas de hoy</th>
                     </>
                   )}
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">{isOwner ? 'Disponible' : 'Stock'}</th>
-                  <th className="px-5 py-3 w-24"></th>
+                  <th className="text-right px-3 xl:px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">{isOwner ? 'Disponible' : 'Stock'}</th>
+                  <th className="px-3 xl:px-5 py-3 w-24"></th>
                 </tr>
               </thead>
               <tbody>
@@ -791,70 +881,29 @@ export default function Products() {
                   const day = isOwner ? productDayStockValues(p, dayStock, businessDate()) : null
                   return (
                   <tr key={p.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50 transition-colors">
-                    <td className="px-5 py-4">
-                      <span className="font-medium text-gray-900 text-sm">{p.name}</span>
-                      {p.barcode && <span className="block text-xs text-gray-400 mt-0.5 font-mono">{p.barcode}</span>}
-                      {isOwner && p.created_by_email && p.created_by_email !== user?.email && (
-                        <span className="block text-xs text-gray-400 mt-0.5">
-                          agregado por {accountLabel(p.created_by_email)}
-                        </span>
-                      )}
-                      {/* En pantallas chicas las columnas del día se ocultan:
-                          el resumen cabe aquí abajo sin romper la tabla. */}
-                      {isOwner && <ProductDayStock product={p} dayStock={dayStock} className="mt-1 sm:hidden" />}
-                    </td>
+                    <td className="px-3 xl:px-5 py-4">{nameBlock(p)}</td>
                     {isOwner && (
-                      <td className="px-5 py-4 text-right text-gray-400 text-sm hidden sm:table-cell">{fmt(p.purchase_price)}{priceSuffix(p.unit)}</td>
+                      <td className="px-3 xl:px-5 py-4 text-right text-gray-400 text-sm">{fmt(p.purchase_price)}{priceSuffix(p.unit)}</td>
                     )}
-                    <td className="px-5 py-4 text-right font-semibold text-gray-900 text-sm">
-                      <div>{fmt(p.sale_price)}{priceSuffix(p.unit)}</div>
-                      {hasPack(p) && (
-                        <div className="text-xs text-gray-400 mt-0.5">paquete ×{p.pack_size} {fmt(p.pack_price)}</div>
-                      )}
-                    </td>
+                    <td className="px-3 xl:px-5 py-4 text-right font-semibold text-gray-900 text-sm">{salePrice(p)}</td>
                     {isOwner && day?.tracked && (
                       <>
-                        <td className="px-5 py-4 text-right text-sm text-gray-500 font-medium tabular-nums hidden sm:table-cell">{dayStockLabel(day.opening_stock, p)}</td>
-                        <td className="px-5 py-4 text-right text-sm text-green-600 font-semibold tabular-nums hidden sm:table-cell">{dayStockLabel(day.entries_stock, p)}</td>
+                        <td className="px-3 xl:px-5 py-4 text-right text-sm text-gray-500 font-medium tabular-nums">{dayStockLabel(day.opening_stock, p)}</td>
+                        <td className="px-3 xl:px-5 py-4 text-right text-sm text-green-600 font-semibold tabular-nums">{dayStockLabel(day.entries_stock, p)}</td>
                       </>
                     )}
                     {isOwner && !day?.tracked && (
-                      <td colSpan={2} className="px-5 py-4 text-right text-xs text-gray-400 hidden sm:table-cell">Sin control de stock</td>
+                      <td colSpan={2} className="px-3 xl:px-5 py-4 text-right text-xs text-gray-400">Sin control de stock</td>
                     )}
-                    <td className="px-5 py-4 text-right">
-                      <span className={`text-xs font-semibold px-2.5 py-1 rounded-lg ${
-                        p.unit && Number(p.track_stock) !== 1 ? 'bg-gray-100 text-gray-500' :
-                        p.stock === 0 ? 'bg-red-50 text-red-600' :
-                        p.stock <= 5  ? 'bg-orange-50 text-orange-600' :
-                                        'bg-green-50 text-green-700'
-                      }`}>
-                        {p.unit && Number(p.track_stock) !== 1 ? 'Sin control' : hasPack(p) ? formatPackStock(p.stock, p.pack_size) : formatQty(p.stock, p.unit)}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          onClick={() => openEdit(p)}
-                          title={isOwner ? 'Editar producto' : 'Editar precio y stock'}
-                          aria-label={isOwner ? 'Editar producto' : 'Editar precio y stock'}
-                          className="p-2 hover:bg-gray-100 rounded-xl text-gray-400 hover:text-gray-700 transition-colors"
-                        >
-                          <Pencil size={15} />
-                        </button>
-                        {isOwner && <button
-                          onClick={() => handleDelete(p.id, p.name)}
-                          className="p-2 hover:bg-red-50 rounded-xl text-gray-300 hover:text-red-500 transition-colors"
-                        >
-                          <Trash2 size={15} />
-                        </button>}
-                      </div>
-                    </td>
+                    <td className="px-3 xl:px-5 py-4 text-right">{stockBadge(p)}</td>
+                    <td className="px-3 xl:px-5 py-4">{rowActions(p)}</td>
                   </tr>
                   )
                 })}
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

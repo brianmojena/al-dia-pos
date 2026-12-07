@@ -92,11 +92,11 @@ export default function ForeignPayment({ total, rates, fmt, disabled, onConfirm,
               onChange={(e) => setRateDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') commitRate() }}
               placeholder="Tasa"
-              className="flex-1 min-w-0 px-2 py-1 text-base font-bold rounded-lg border border-amber-200 focus:outline-none focus:ring-2 focus:ring-amber-300"
+              className="flex-1 min-w-0 px-2 py-2 text-base font-bold rounded-lg border border-amber-200 focus:outline-none focus:ring-2 focus:ring-amber-300"
             />
             <span className="text-sm text-amber-800 flex-shrink-0">CUP</span>
             {current.rate != null && (
-              <button type="button" onClick={commitRate} className="text-xs font-bold text-amber-800 px-2 py-1 rounded-lg bg-amber-100">
+              <button type="button" onClick={commitRate} className="text-xs font-bold text-amber-800 min-w-[40px] min-h-[40px] px-2 py-1 rounded-lg bg-amber-100">
                 OK
               </button>
             )}
@@ -105,7 +105,7 @@ export default function ForeignPayment({ total, rates, fmt, disabled, onConfirm,
           <button
             type="button"
             onClick={() => { setRateDraft(String(current.rate)); setEditingRate(true) }}
-            className="w-full flex items-center justify-between text-sm"
+            className="w-full min-h-[40px] flex flex-wrap items-center justify-between gap-x-2 text-sm"
             title="Toca para cambiar la tasa de este aparato"
           >
             <span className="font-semibold text-amber-800">1 {currency} = {fmt(current.rate)}</span>
@@ -156,7 +156,7 @@ export default function ForeignPayment({ total, rates, fmt, disabled, onConfirm,
       <button
         onClick={confirm}
         disabled={disabled || !validAmount || !validRate}
-        className="w-full mt-3 bg-gray-900 text-white py-4 rounded-2xl font-bold text-base active:scale-95 transition-all disabled:opacity-40"
+        className="w-full mt-3 bg-gray-900 text-white px-3 py-4 rounded-2xl font-bold text-base active:scale-95 transition-all disabled:opacity-40"
       >
         {confirmLabel}
       </button>

@@ -162,6 +162,20 @@ export default function Almacen() {
     } catch (_) { setHistoryError('No se pudo cargar el historial. Hace falta conexión.') }
   }
 
+  // Compartidas por la tabla (lg+) y las tarjetas (móvil y tablet).
+  const rowActions = (i) => (
+    <div className="flex items-center justify-end gap-1">
+      <button disabled={Number(i.quantity) <= 0} title="Pasar a la tienda" aria-label="Pasar a la tienda"
+        onClick={() => { setTransfer({ item: i, quantity: '', sale_price: '', clientId: crypto.randomUUID() }); setFormError('') }}
+        className="w-11 h-11 lg:w-auto lg:h-auto lg:p-2 flex items-center justify-center hover:bg-blue-50 rounded-xl text-[#007AFF] disabled:opacity-30"><ArrowRightLeft size={16} /></button>
+      <button title="Añadir cantidad" aria-label="Añadir cantidad"
+        onClick={() => { setAddQty({ item: i, quantity: '', cost: i.cost }); setFormError('') }}
+        className="w-11 h-11 lg:w-auto lg:h-auto lg:p-2 flex items-center justify-center hover:bg-green-50 rounded-xl text-green-600"><PackagePlus size={16} /></button>
+      <button title="Editar" aria-label="Editar" onClick={() => { setForm({ editing: i, name: i.name, cost: i.cost, unit: i.unit || '', add_quantity: '' }); setFormError('') }} className="w-11 h-11 lg:w-auto lg:h-auto lg:p-2 flex items-center justify-center hover:bg-gray-100 rounded-xl text-gray-400 hover:text-gray-700"><Pencil size={15} /></button>
+      <button title="Eliminar" aria-label="Eliminar" onClick={() => removeItem(i)} className="w-11 h-11 lg:w-auto lg:h-auto lg:p-2 flex items-center justify-center hover:bg-red-50 rounded-xl text-gray-300 hover:text-red-500"><Trash2 size={15} /></button>
+    </div>
+  )
+
   if (loading) return <div className="flex items-center justify-center h-full"><div className="w-8 h-8 border-2 border-[#007AFF] border-t-transparent rounded-full animate-spin" /></div>
 
   const field = (key) => ({ value: form[key], onChange: (e) => setForm((f) => ({ ...f, [key]: e.target.value })), className: inputCls })
@@ -173,12 +187,12 @@ export default function Almacen() {
           <h2 className="text-xl font-bold text-gray-900">Almacén</h2>
           <p className="text-sm text-gray-500">Importe total al costo: <span className="font-semibold text-gray-800">{fmt(total)}</span></p>
         </div>
-        <div className="flex gap-2">
-            {isOwner && <button onClick={openHistory} className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50"><History size={16} />Historial</button>}
-            <button onClick={() => { setFromStore({ product: null, quantity: '', clientId: crypto.randomUUID() }); setFormError(''); setStoreSearch('') }} className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50"><Store size={16} />Desde la tienda</button>
-            <Link to="/almacen/importar" className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50"><Upload size={16} />Importar</Link>
-            <button onClick={() => { setForm({ ...EMPTY }); setFormError('') }} className="flex items-center gap-2 bg-[#007AFF] text-white px-4 py-2.5 rounded-xl text-sm font-semibold"><Plus size={16} />Nuevo</button>
-        </div>
+        <button onClick={() => { setForm({ ...EMPTY }); setFormError('') }} className="shrink-0 flex items-center gap-2 bg-[#007AFF] text-white px-4 py-2.5 rounded-xl text-sm font-semibold"><Plus size={16} />Nuevo</button>
+      </div>
+      <div className="flex flex-wrap gap-2 mb-4">
+        {isOwner && <button onClick={openHistory} className="flex-1 min-w-[8rem] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50"><History size={16} />Historial</button>}
+        <button onClick={() => { setFromStore({ product: null, quantity: '', clientId: crypto.randomUUID() }); setFormError(''); setStoreSearch('') }} className="flex-1 min-w-[8rem] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50"><Store size={16} />Desde la tienda</button>
+        <Link to="/almacen/importar" className="flex-1 min-w-[8rem] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50"><Upload size={16} />Importar</Link>
       </div>
       <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar en el almacén..." className={inputCls + ' mb-4'} />
       {notice && <div className="bg-blue-50 text-blue-700 rounded-xl px-4 py-3 text-sm font-medium mb-4">{notice}</div>}
@@ -187,12 +201,24 @@ export default function Almacen() {
         {filtered.length === 0 ? (
           <div className="py-16 text-center text-gray-400"><Warehouse size={40} className="mx-auto mb-3 opacity-30" /><p className="text-sm">{items.length === 0 ? 'No hay artículos en el almacén' : 'Sin resultados'}</p></div>
         ) : (
-          <div className="overflow-x-auto"><table className="w-full">
+          <>
+          <ul className="lg:hidden divide-y divide-gray-100">{filtered.map((i) => (
+            <li key={i.id} className="px-4 py-3">
+              <p className="font-medium text-gray-900 text-sm break-words">{i.name}</p>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-sm text-gray-500">
+                <span>Cantidad: <span className="font-semibold text-gray-900">{formatQty(i.quantity, i.unit)}</span></span>
+                <span>Costo: {fmt(i.cost)}{priceSuffix(i.unit)}</span>
+                <span>Importe: {fmt(Number(i.quantity) * Number(i.cost))}</span>
+              </div>
+              <div className="mt-1">{rowActions(i)}</div>
+            </li>
+          ))}</ul>
+          <div className="hidden lg:block overflow-x-auto"><table className="w-full">
             <thead><tr className="border-b border-gray-100">
               <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Artículo</th>
               <th className="text-right px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Costo</th>
               <th className="text-right px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Cantidad</th>
-              <th className="text-right px-5 py-3 text-xs font-semibold text-gray-400 uppercase hidden sm:table-cell">Importe</th>
+              <th className="text-right px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Importe</th>
               <th className="px-5 py-3 w-32"></th>
             </tr></thead>
             <tbody>{filtered.map((i) => (
@@ -200,22 +226,12 @@ export default function Almacen() {
                 <td className="px-5 py-4 font-medium text-gray-900 text-sm">{i.name}</td>
                 <td className="px-5 py-4 text-right text-sm text-gray-600">{fmt(i.cost)}{priceSuffix(i.unit)}</td>
                 <td className="px-5 py-4 text-right text-sm font-semibold">{formatQty(i.quantity, i.unit)}</td>
-                <td className="px-5 py-4 text-right text-sm text-gray-600 hidden sm:table-cell">{fmt(Number(i.quantity) * Number(i.cost))}</td>
-                <td className="px-5 py-4"><div className="flex items-center justify-end gap-1">
-                  <button disabled={Number(i.quantity) <= 0} title="Pasar a la tienda" aria-label="Pasar a la tienda"
-                    onClick={() => { setTransfer({ item: i, quantity: '', sale_price: '', clientId: crypto.randomUUID() }); setFormError('') }}
-                    className="p-2 hover:bg-blue-50 rounded-xl text-[#007AFF] disabled:opacity-30"><ArrowRightLeft size={16} /></button>
-                  <button title="Añadir cantidad" aria-label="Añadir cantidad"
-                    onClick={() => { setAddQty({ item: i, quantity: '', cost: i.cost }); setFormError('') }}
-                    className="p-2 hover:bg-green-50 rounded-xl text-green-600"><PackagePlus size={16} /></button>
-                  <>
-                    <button title="Editar" aria-label="Editar" onClick={() => { setForm({ editing: i, name: i.name, cost: i.cost, unit: i.unit || '', add_quantity: '' }); setFormError('') }} className="p-2 hover:bg-gray-100 rounded-xl text-gray-400 hover:text-gray-700"><Pencil size={15} /></button>
-                    <button title="Eliminar" aria-label="Eliminar" onClick={() => removeItem(i)} className="p-2 hover:bg-red-50 rounded-xl text-gray-300 hover:text-red-500"><Trash2 size={15} /></button>
-                  </>
-                </div></td>
+                <td className="px-5 py-4 text-right text-sm text-gray-600">{fmt(Number(i.quantity) * Number(i.cost))}</td>
+                <td className="px-5 py-4">{rowActions(i)}</td>
               </tr>
             ))}</tbody>
           </table></div>
+          </>
         )}
       </div>
 

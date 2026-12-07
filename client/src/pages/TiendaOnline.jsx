@@ -415,7 +415,7 @@ export default function TiendaOnline() {
                 key={s}
                 type="button"
                 onClick={() => setFilter(s)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`px-3 py-1.5 min-h-[40px] rounded-lg text-xs font-semibold transition-colors ${
                   filter === s ? 'bg-[#007AFF] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
               >

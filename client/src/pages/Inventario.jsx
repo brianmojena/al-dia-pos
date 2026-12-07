@@ -605,7 +605,7 @@ function DetalleArqueo({ count, products, onClose, onSuccess }) {
                   item.recounted_later ? 'bg-gray-50' : ''
                 }`}
               >
-                <p className="text-sm font-medium text-gray-900 mb-3">{item.product_name}</p>
+                <p className="text-sm font-medium text-gray-900 mb-3 break-words">{item.product_name}</p>
                 <p className="text-xs text-gray-400 mb-3">
                   Sistema {formatPackStock(item.expected, product.pack_size)} · esperado {formatPackStock(item.expected, product.pack_size)}
                 </p>
@@ -739,14 +739,14 @@ function DetalleArqueo({ count, products, onClose, onSuccess }) {
           <div className="max-w-2xl mx-auto flex items-center gap-3">
             <button
               onClick={handleCancel}
-              className="flex-1 bg-white border border-gray-200 text-gray-600 py-3.5 rounded-2xl font-bold hover:bg-gray-50 transition-colors"
+              className="flex-1 min-w-0 px-3 bg-white border border-gray-200 text-gray-600 py-3.5 rounded-2xl font-bold hover:bg-gray-50 transition-colors"
             >
               Cancelar
             </button>
             <button
               onClick={handleSave}
               disabled={saving}
-              className="flex-1 bg-[#007AFF] text-white py-3.5 rounded-2xl font-bold hover:bg-blue-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-blue-200 disabled:shadow-none"
+              className="flex-1 min-w-0 px-3 bg-[#007AFF] text-white py-3.5 rounded-2xl font-bold hover:bg-blue-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-blue-200 disabled:shadow-none"
             >
               {saving ? 'Guardando...' : 'Guardar corrección'}
             </button>

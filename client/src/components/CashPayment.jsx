@@ -58,7 +58,7 @@ export default function CashPayment({ total, fmt, disabled, onConfirm, onBack })
         type="button"
         onClick={confirm}
         disabled={disabled || !breakdown.canConfirm}
-        className="w-full mt-3 bg-gray-900 text-white py-4 rounded-2xl font-bold text-base active:scale-95 transition-all disabled:opacity-40"
+        className="w-full mt-3 bg-gray-900 text-white px-3 py-4 rounded-2xl font-bold text-base active:scale-95 transition-all disabled:opacity-40"
       >
         {confirmLabel}
       </button>

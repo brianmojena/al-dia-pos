@@ -176,7 +176,7 @@ export default function Cajeros() {
               </div>
               <button
                 onClick={() => handleDelete(c.id, c.email)}
-                className="p-2 hover:bg-red-50 rounded-xl text-gray-300 hover:text-red-500 transition-colors flex-shrink-0"
+                className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center hover:bg-red-50 rounded-xl text-gray-300 hover:text-red-500 transition-colors flex-shrink-0"
               >
                 <Trash2 size={15} />
               </button>

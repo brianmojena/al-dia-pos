@@ -122,7 +122,7 @@ export default function SaleCorrection({ sale, items = [], onChanged }) {
   }
 
   const units = items.reduce((n, i) => n + Number(i.quantity || 0), 0)
-  const input = 'w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#007AFF]/30 bg-white'
+  const input = 'w-full border border-gray-200 rounded-xl px-2 py-2 text-base focus:outline-none focus:ring-2 focus:ring-[#007AFF]/30 bg-white'
 
   return (
     <div className="mt-3 pt-3 border-t border-gray-200">
@@ -137,10 +137,10 @@ export default function SaleCorrection({ sale, items = [], onChanged }) {
 
       {mode === null && (
         <div className="flex gap-2">
-          <button onClick={openPayment} className="flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold text-[#007AFF] bg-white border border-gray-200 rounded-xl py-2 hover:bg-blue-50">
+          <button onClick={openPayment} className="flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold text-[#007AFF] bg-white border border-gray-200 min-h-[40px] rounded-xl py-2 hover:bg-blue-50">
             <Pencil size={13} /> Cambiar forma de pago
           </button>
-          <button onClick={openVoid} className="flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold text-red-600 bg-white border border-gray-200 rounded-xl py-2 hover:bg-red-50">
+          <button onClick={openVoid} className="flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold text-red-600 bg-white border border-gray-200 min-h-[40px] rounded-xl py-2 hover:bg-red-50">
             <Ban size={13} /> Anular venta
           </button>
         </div>
@@ -152,7 +152,7 @@ export default function SaleCorrection({ sale, items = [], onChanged }) {
           <div className="grid grid-cols-4 gap-1.5">
             {[['efectivo', 'Efectivo'], ['transferencia', 'Transf.'], ['mixto', 'Mixto'], ['divisa', 'Divisa']].map(([value, label]) => (
               <button key={value} onClick={() => setMethod(value)}
-                className={`text-xs font-semibold py-2 rounded-xl border ${method === value ? 'bg-[#007AFF] text-white border-[#007AFF]' : 'bg-white text-gray-700 border-gray-200'}`}>
+                className={`text-xs font-semibold min-h-[40px] py-2 rounded-xl border ${method === value ? 'bg-[#007AFF] text-white border-[#007AFF]' : 'bg-white text-gray-700 border-gray-200'}`}>
                 {label}
               </button>
             ))}
@@ -204,11 +204,11 @@ export default function SaleCorrection({ sale, items = [], onChanged }) {
           <input className={input} placeholder="Motivo (opcional)" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
           {error && <p className="text-xs text-red-600">{error}</p>}
           <div className="flex gap-2">
-            <button onClick={() => setMode(null)} disabled={saving} className="flex-1 text-xs font-semibold text-gray-600 bg-white border border-gray-200 rounded-xl py-2">
+            <button onClick={() => setMode(null)} disabled={saving} className="flex-1 text-xs font-semibold text-gray-600 bg-white border border-gray-200 min-h-[40px] rounded-xl py-2">
               Cancelar
             </button>
             <button onClick={submit} disabled={saving}
-              className={`flex-1 text-xs font-semibold text-white rounded-xl py-2 disabled:opacity-50 ${mode === 'anular' ? 'bg-red-600' : 'bg-[#007AFF]'}`}>
+              className={`flex-1 text-xs font-semibold text-white min-h-[40px] rounded-xl py-2 disabled:opacity-50 ${mode === 'anular' ? 'bg-red-600' : 'bg-[#007AFF]'}`}>
               {saving ? 'Guardando...' : mode === 'anular' ? 'Sí, anular' : 'Guardar'}
             </button>
           </div>
