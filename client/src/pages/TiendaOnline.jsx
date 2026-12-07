@@ -13,7 +13,7 @@ import { formatQty } from '../lib/units'
  * gestionar las reservas que hacen los clientes. Todo vive en la nube — el
  * catálogo es una página pública del servidor, así que aquí hace falta
  * conexión (el item de navegación es cloudOnly y desaparece en el escritorio
- * offline, igual que Auditoría).
+ * offline, igual que Contabilidad).
  */
 
 const STATES = ['pendiente', 'confirmada', 'entregada', 'anulada']

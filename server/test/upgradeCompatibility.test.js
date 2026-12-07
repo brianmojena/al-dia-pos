@@ -4,7 +4,6 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { startTestServer, registerUser, createCashier, createProduct } = require('./helpers');
 process.env.ADMIN_EMAILS = 'admin-anterior@test.local';
-process.env.AUDIT_ENABLED = '1';
 
 test('actualizar una base anterior conserva clientes, sesiones e historial', async (t) => {
   const ctx = await startTestServer();

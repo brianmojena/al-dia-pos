@@ -27,11 +27,6 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || 'brianadmin@aldia.cu')
 
 const isAdminEmail = (email) => ADMIN_EMAILS.includes(String(email || '').trim().toLowerCase());
 
-// Auditoría con IA: el cierre solo encola un trabajo cuando esta bandera está
-// activa. Apagarla detiene la generación de informes sin tocar los cierres ni
-// los informes ya guardados.
-const AUDIT_ENABLED = process.env.AUDIT_ENABLED === '1';
-
 // Tiendas cuyo cajero ve, en "Mis ventas", cómo se repartió lo cobrado del día
 // entre efectivo, transferencia, dólares y euros. Vive en config, no en la
 // base: es un pedido puntual de una tienda y no cambia con los datos. Se lee al
@@ -46,5 +41,4 @@ const showsCashierBreakdown = (email) => CASHIER_BREAKDOWN_EMAILS.includes(Strin
 module.exports = {
   JWT_SECRET, assertConfig, isProduction,
   ADMIN_EMAILS, isAdminEmail, CASHIER_BREAKDOWN_EMAILS, showsCashierBreakdown,
-  AUDIT_ENABLED,
 };

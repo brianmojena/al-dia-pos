@@ -227,7 +227,7 @@ fun HomeScreen(session: Session, viewModel: StoreViewModel, onBack: (() -> Unit)
             Spacer(Modifier.height(10.dp))
         }
 
-        SectionTitle("Auditoría")
+        SectionTitle("Cierres y alertas")
         Spacer(Modifier.height(8.dp))
         AlDiaCard(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

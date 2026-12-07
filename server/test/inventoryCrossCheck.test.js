@@ -5,7 +5,7 @@ const { startTestServer, registerUser, createProduct } = require('./helpers');
 
 let inventoryCrossCheck;
 test.before(async () => {
-  inventoryCrossCheck = await import('../lib/audit/inventoryCrossCheck.mjs');
+  inventoryCrossCheck = await import('../lib/inventoryCrossCheck.mjs');
 });
 
 const baseClose = (overrides = {}) => ({

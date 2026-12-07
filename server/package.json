@@ -13,7 +13,6 @@
     "db:scale-indexes": "node db/scale-indexes.js",
     "probe:scale": "node scripts/scale-probe.js",
     "admin:grant": "node scripts/grant-admin.js",
-    "audit:process": "node scripts/process-audit-jobs.js",
     "smoke:routes": "node scripts/smoke-routes.js",
     "test": "node --test test/*.test.js"
   },

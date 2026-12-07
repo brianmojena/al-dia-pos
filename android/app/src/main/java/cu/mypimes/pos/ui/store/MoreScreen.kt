@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Dashboard
@@ -64,7 +63,6 @@ fun MoreScreen(
     onOpenImportAlmacen: () -> Unit,
     onOpenCajeros: () -> Unit,
     onOpenPanel: () -> Unit,
-    onOpenAuditoria: () -> Unit,
     onOpenContabilidad: () -> Unit,
     onOpenVentas: () -> Unit,
     /** Caja central + dueño: resumen «N sin subir · M por revisar»; null oculta la entrada. */
@@ -130,8 +128,6 @@ fun MoreScreen(
                     MoreRow(Icons.Default.ReceiptLong, "Ventas por día", "Por cajero; cambiar cobro o anular", AlDiaColors.Blue, onOpenVentas)
                     HorizontalDivider(color = AlDiaColors.BorderSoft)
                     MoreRow(Icons.Default.Dashboard, "Panel del dueño", "Ventas de hoy, lo que hay en caja y alertas", AlDiaColors.Success, onOpenPanel)
-                    HorizontalDivider(color = AlDiaColors.BorderSoft)
-                    MoreRow(Icons.Default.AutoAwesome, "Auditoría", "Explicación de los cierres de caja", AlDiaColors.Blue, onOpenAuditoria)
                 }
                 // Misma regla que la web: solo dueño y plan Enterprise (el servidor lo vuelve a comprobar).
                 if (Accounting.available(session.user.isOwner, session.user.plan)) {

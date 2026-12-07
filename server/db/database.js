@@ -343,10 +343,8 @@ async function initDb() {
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
 
-    -- Auditoría asistida por IA: el cierre solo encola un trabajo; el cron
-    -- externo (o el script local) lo reclama, calcula las señales y, si hay
-    -- anomalías, pide la redacción al modelo. El cierre nunca depende de que
-    -- este trabajo se procese.
+    -- Auditoría con IA (retirada): nadie escribe ni lee estas dos tablas. Se
+    -- conservan para no borrar datos de las tiendas.
     CREATE TABLE IF NOT EXISTS audit_jobs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,

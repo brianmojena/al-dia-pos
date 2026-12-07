@@ -287,11 +287,4 @@ interface StoreApi {
         @Header("Authorization") authorization: String,
         @Query("month") month: String,
     ): Response<ResponseBody>
-
-    // Auditoría de cierres (solo dueño; el servidor lo exige con `requireOwner`).
-    @GET("audit/reports")
-    suspend fun auditReports(
-        @Header("Authorization") authorization: String,
-        @Query("severity") severity: String? = null,
-    ): Response<List<AuditReportDto>>
 }

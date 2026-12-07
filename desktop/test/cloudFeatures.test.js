@@ -8,7 +8,7 @@ require.cache[apiPath] = { id: apiPath, filename: apiPath, loaded: true,
 const { routeRequest } = require('../src/router');
 const { startLocalDb, crearProductoSincronizado } = require('./helpers');
 
-test('recuperación y auditoría cloud conservan la caja local', async (t) => {
+test('la recuperación cloud conservan la caja local', async (t) => {
   const ctx = startLocalDb();
   t.after(() => ctx.close());
   const pan = crearProductoSincronizado(ctx.queries, { stock: 10 });
@@ -22,12 +22,7 @@ test('recuperación y auditoría cloud conservan la caja local', async (t) => {
   assert.equal(requests.at(-1)[2].token, undefined, 'no adjunta credenciales de otra cuenta');
   assert.deepEqual(requests.at(-1)[2].body, body);
   ctx.queries.setSession(session);
-  assert.equal((await routeRequest('GET', '/api/audit/reports')).status, 403, 'cajero no consulta informes');
-  ctx.queries.setSession({ ...session, role: 'dueño' });
-  reply = async () => ({ ok: false, status: 401, data: { error: 'Expirada' } });
-  assert.equal((await routeRequest('GET', '/api/audit/reports')).status, 403, '401 remoto no cierra la caja');
   reply = async () => { throw new Error('Sin red'); };
-  assert.equal((await routeRequest('GET', '/api/audit/reports')).status, 503);
   assert.equal((await routeRequest('POST', '/api/auth/reset-password', body)).status, 503);
   assert.ok(ctx.queries.getSession(), 'conserva la sesión local');
   assert.deepEqual(ctx.db.prepare('SELECT * FROM outbox').all(), queue, 'ningún fallo cloud toca ventas pendientes');

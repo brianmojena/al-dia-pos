@@ -37,11 +37,10 @@ Las escrituras del POS llevan ids generados en el dispositivo y `register_id`, p
 - `POST /api/cash-withdrawals`: incluye `client_withdrawal_id`, método, importe, nota y `register_id`. El cajero solo puede retirar efectivo y debe aportar nota de al menos 3 caracteres; otros métodos devuelven `403`. Repetición válida devuelve el resultado existente. Anular con `POST /api/cash-withdrawals/:clientWithdrawalId/void`; un retiro ya cubierto por cierre no se puede anular (`409`).
 - `POST /api/cash-closes`: manda `client_close_id`, `register_id`, importes contados y las listas explícitas de ventas/compras/retiros cubiertas cuando la app las conserva. Si alguna ya no está disponible, el servidor responde `409`; se debe conservar el cierre local y mostrar el conflicto para revisión, no eliminarlo ni marcarlo sincronizado.
 
-## Auditoría y contabilidad (solo lectura de auditoría; contabilidad en línea)
+## Contabilidad (en línea)
 
 Estas rutas están en `origin/main` (contabilidad: commit 546c13b), no en la copia local de la rama actual.
 
-- `GET /api/audit/reports?severity=&limit=` y `GET /api/audit/reports/:id`: informes de cierre de la tienda. Solo dueño (`requireOwner`). La web no reconoce ni resuelve informes.
 - `GET /api/accounting/summary?month=YYYY-MM`, `GET /api/accounting/expenses?month=`, `POST /api/accounting/expenses` (con `client_expense_id`; repetirlo devuelve el mismo gasto), `POST /api/accounting/expenses/:clientExpenseId/void` y `GET /api/accounting/export?month=` (Excel). Solo dueño y plan `enterprise`: en Basic el servidor responde `403` con `code: PLAN_REQUIRED`.
 - `POST /api/accounting/expenses` acepta además `category` opcional (enum: `salarios`, `servicios`, `transporte`, `insumos`, `renta`, `impuestos`, `otros`). Para method `USD`/`EUR` el servidor congela la tasa vigente de la tienda (`exchange_rate` y `cup_amount = round2(amount * rate)`); sin tasa definida deja ambos en `NULL` y el gasto no resta del resultado. No se acepta la tasa del cliente.
 - `PATCH /api/accounting/expenses/:clientExpenseId/category` recategoriza (mismo enum, `null` = sin categoría). No mueve dinero.

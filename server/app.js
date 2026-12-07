@@ -12,8 +12,6 @@ const inventoryCountsRouter = require('./routes/inventoryCounts');
 const reportsRouter = require('./routes/reports');
 const accountingRouter = require('./routes/accounting');
 const syncRouter = require('./routes/sync');
-const auditCronRouter = require('./routes/auditCron');
-const { ownerRouter: auditRouter, adminRouter: adminAuditRouter } = require('./routes/audit');
 
 const app = express();
 
@@ -25,9 +23,6 @@ const JSON_BODY_LIMIT = '1mb';
 // Va antes del límite global: las fotos de la factura necesitan más, y solo se leen tras autenticar.
 app.post('/api/products/read-list', require('./routes/readList'));
 app.use(express.json({ limit: JSON_BODY_LIMIT }));
-
-// El cron externo no tiene una sesión de usuario: se autentica con CRON_SECRET.
-app.use('/api/cron/audit', auditCronRouter);
 
 app.use('/api/auth', authRouter);
 // Activación remota de una caja compartida: el código de un solo uso es la
@@ -41,8 +36,6 @@ app.use('/api/public/catalog', require('./routes/catalog').publicRouter);
 // Confirmación de tiendas desde el panel del administrador (ver routes/admin.js;
 // el privilegio se comprueba con users.is_admin).
 app.use('/api/admin/shared-devices', requireAuth, requireAdmin, require('./routes/sharedDevices'));
-// Va antes de /api/admin para que el router general no se coma estas rutas.
-app.use('/api/admin/audit', requireAuth, requireAdmin, adminAuditRouter);
 app.use('/api/admin', requireAuth, requireAdmin, require('./routes/admin'));
 
 app.use('/api/products',  requireAuth, productsRouter);
@@ -64,8 +57,6 @@ app.use('/api/accounting', requireAuth, requireOwner, requireEnterprise, account
 // Tienda online del dueño: configuración del catálogo público y sus reservas
 // (el catálogo que ve el cliente vive en /api/public/catalog, más arriba).
 app.use('/api/catalog', requireAuth, requireOwner, require('./routes/catalog').ownerRouter);
-// Informes de auditoría de la propia tienda: el router exige rol de dueño.
-app.use('/api/audit', requireAuth, auditRouter);
 app.use('/api/sync', requireAuth, require('./routes/pwaSync'));
 app.use('/api/sync', requireAuth, requireOwner, syncRouter);
 

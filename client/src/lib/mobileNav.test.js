@@ -145,11 +145,11 @@ test('isMoreActive: false para rutas similares pero distintas', () => {
   assert.equal(isMoreActive(more, '/sale'), false)
 })
 
-// Auditoría se añadió después del menú original: también debe quedar accesible.
-test('Auditoría queda en Más sin superar cinco controles en la barra', () => {
-  const items = ['/pos', '/caja', '/dashboard', '/products', '/sales', '/auditoria', '/admin'].map(to => ({ to }));
+// Una entrada añadida después del menú original también debe quedar accesible.
+test('Contabilidad queda en Más sin superar cinco controles en la barra', () => {
+  const items = ['/pos', '/caja', '/dashboard', '/products', '/sales', '/contabilidad', '/admin'].map(to => ({ to }));
   const { primary, more } = splitMobileNav(items, { isOwner: true });
   assert.ok(primary.length + (more.length ? 1 : 0) <= 5);
-  assert.ok(more.some(item => item.to === '/auditoria'));
+  assert.ok(more.some(item => item.to === '/contabilidad'));
   assert.equal(new Set([...primary, ...more].map(item => item.to)).size, items.length);
 });

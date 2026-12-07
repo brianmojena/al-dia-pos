@@ -18,7 +18,6 @@ import Caja from './pages/Caja'
 import Divisas from './pages/Divisas'
 import Almacen from './pages/Almacen'
 import Cajeros from './pages/Cajeros'
-import Auditoria from './pages/Auditoria'
 import Contabilidad from './pages/Contabilidad'
 import Inventario from './pages/Inventario'
 import ImportarProductos from './pages/ImportarProductos'
@@ -73,12 +72,10 @@ export default function App() {
                 quién contó. Pero solo el dueño ve el historial de conteos. */}
             <Route path="inventario" element={<Inventario />} />
 
-            {/* El análisis agregado y la auditoría siguen siendo de la cuenta principal. */}
+            {/* El análisis agregado sigue siendo de la cuenta principal. */}
             <Route element={<RequireOwner />}>
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="cajeros"    element={<Cajeros />} />
-              {/* Los informes viven en la nube; en el escritorio offline no hay nada que ver. */}
-              <Route path="auditoria"  element={<Auditoria />} />
               <Route path="contabilidad" element={<Contabilidad />} />
               {/* La tienda online vive en la nube: el catálogo público y sus
                   reservas. En el escritorio offline no hay nada que ver. */}

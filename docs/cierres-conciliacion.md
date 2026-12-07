@@ -20,8 +20,6 @@ La coincidencia de inventario no descarta ventas duplicadas o sin registrar. Una
 
 El historial no conserva el estado pasado de `track_stock`; los intervalos entre conteo y cierre y las fechas offline limitan el cruce. Esas limitaciones aparecen en el resultado.
 
-La versión de las reglas es `2026-10-27.1`. Una auditoría antigua reencolada se recalcula con las reglas nuevas. Consultar un informe histórico no lo modifica; los informes guardados no se regeneran masivamente al desplegar.
-
 ## Validación
 
 Las pruebas usan bases temporales. Para las pruebas de API se puede evitar abrir puertos:

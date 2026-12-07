@@ -5,28 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class AccountingAuditDataTest {
+class AccountingDataTest {
     private val wire = Json { ignoreUnknownKeys = true }
-
-    @Test
-    fun auditReportDecodesNullableFieldsFromTheServer() {
-        val report = wire.decodeFromString<AuditReportDto>(
-            """
-            {"id":7,"severity":"warning","headline":"Diferencia de caja","summary":"Faltan 120.",
-             "findings":[{"probable_cause":"Vuelto mal dado","confidence":"media","evidence":["Cambio de 120"],"recommendation":null}],
-             "signals":[{"title":"Vuelto","severity":"warning","amount":120.5,"currency":"CUP","evidence":"e"}],
-             "questions":["¿Hubo cambio?"],"next_step":null,"status":"ok","model":null,
-             "created_at":"2026-10-27 10:00:00","source_revision":2,
-             "close":{"closed_at":"2026-10-27 09:00:00","difference":-120.5,"expected_cash":1000,"counted_cash":879.5,"cashier_email":"ana@x.cu"},
-             "metrics":{"ignored":true}}
-            """.trimIndent(),
-        )
-        assertEquals(7L, report.id)
-        assertEquals("Vuelto mal dado", report.findings.single().probableCause)
-        assertNull(report.findings.single().recommendation)
-        assertEquals(-120.5, report.close!!.difference!!, 0.0)
-        assertNull(report.nextStep)
-    }
 
     @Test
     fun expenseAndSummaryDecodeWithVoidedRows() {

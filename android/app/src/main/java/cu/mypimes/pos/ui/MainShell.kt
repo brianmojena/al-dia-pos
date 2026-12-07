@@ -49,8 +49,6 @@ import cu.mypimes.pos.ui.pos.PosViewModel
 import cu.mypimes.pos.ui.store.CajaScreen
 import cu.mypimes.pos.ui.store.AccountingScreen
 import cu.mypimes.pos.ui.store.AccountingViewModel
-import cu.mypimes.pos.ui.store.AuditoriaScreen
-import cu.mypimes.pos.ui.store.AuditoriaViewModel
 import cu.mypimes.pos.ui.store.CashiersScreen
 import cu.mypimes.pos.ui.store.CashiersViewModel
 import cu.mypimes.pos.ui.store.DivisasScreen
@@ -98,7 +96,6 @@ fun MainShell(
     val cashiersViewModel: CashiersViewModel = hiltViewModel()
     val salesViewModel: SalesViewModel = hiltViewModel()
     val accountingViewModel: AccountingViewModel = hiltViewModel()
-    val auditoriaViewModel: AuditoriaViewModel = hiltViewModel()
     val syncStatusViewModel: SyncStatusViewModel = hiltViewModel()
     val syncStatus by syncStatusViewModel.state.collectAsStateWithLifecycle()
     var tabName by rememberSaveable { mutableStateOf(Tab.Venta.name) }
@@ -110,15 +107,13 @@ fun MainShell(
     var cashiersOpen by rememberSaveable { mutableStateOf(false) }
     var salesOpen by rememberSaveable { mutableStateOf(false) }
     var panelOpen by rememberSaveable { mutableStateOf(false) }
-    var auditoriaOpen by rememberSaveable { mutableStateOf(false) }
     var contabilidadOpen by rememberSaveable { mutableStateOf(false) }
     var revisarOpen by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = (revisarOpen || productsOpen || inventoryOpen || warehouseOpen || importOpen || cashiersOpen || salesOpen || panelOpen || auditoriaOpen || contabilidadOpen) && tabName == Tab.Mas.name) {
+    BackHandler(enabled = (revisarOpen || productsOpen || inventoryOpen || warehouseOpen || importOpen || cashiersOpen || salesOpen || panelOpen || contabilidadOpen) && tabName == Tab.Mas.name) {
         revisarOpen = false
         cashiersOpen = false
         salesOpen = false
         panelOpen = false
-        auditoriaOpen = false
         contabilidadOpen = false
         productsOpen = false
         inventoryOpen = false
@@ -137,7 +132,7 @@ fun MainShell(
                 Tab.entries.forEach { entry ->
                     NavigationBarItem(
                         selected = tab == entry,
-                        onClick = { tabName = entry.name; productsOpen = false; inventoryOpen = false; warehouseOpen = false; importOpen = false; cashiersOpen = false; salesOpen = false; panelOpen = false; auditoriaOpen = false; contabilidadOpen = false; revisarOpen = false },
+                        onClick = { tabName = entry.name; productsOpen = false; inventoryOpen = false; warehouseOpen = false; importOpen = false; cashiersOpen = false; salesOpen = false; panelOpen = false; contabilidadOpen = false; revisarOpen = false },
                         icon = { Icon(entry.icon, contentDescription = entry.label) },
                         label = { Text(entry.label, style = MaterialTheme.typography.labelSmall) },
                         colors = NavigationBarItemDefaults.colors(
@@ -157,7 +152,7 @@ fun MainShell(
                 Tab.entries.forEach { entry ->
                     NavigationRailItem(
                         selected = tab == entry,
-                        onClick = { tabName = entry.name; productsOpen = false; inventoryOpen = false; warehouseOpen = false; importOpen = false; cashiersOpen = false; salesOpen = false; panelOpen = false; auditoriaOpen = false; contabilidadOpen = false; revisarOpen = false },
+                        onClick = { tabName = entry.name; productsOpen = false; inventoryOpen = false; warehouseOpen = false; importOpen = false; cashiersOpen = false; salesOpen = false; panelOpen = false; contabilidadOpen = false; revisarOpen = false },
                         icon = { Icon(entry.icon, contentDescription = entry.label) },
                         label = { Text(entry.label, style = MaterialTheme.typography.labelSmall) },
                         colors = NavigationRailItemDefaults.colors(
@@ -188,13 +183,12 @@ fun MainShell(
                             revisarOpen -> PorRevisarScreen(session, syncStatusViewModel, onBack = { revisarOpen = false })
                             salesOpen -> SalesScreen(session, salesViewModel, onBack = { salesOpen = false })
                             panelOpen -> HomeScreen(session, storeViewModel, onBack = { panelOpen = false })
-                            auditoriaOpen -> AuditoriaScreen(session, auditoriaViewModel, onBack = { auditoriaOpen = false })
                             contabilidadOpen -> AccountingScreen(session, accountingViewModel, onBack = { contabilidadOpen = false })
                             cashiersOpen -> CashiersScreen(session, cashiersViewModel, onBack = { cashiersOpen = false })
                             importOpen -> ImportScreen(
                                 session = session,
                                 viewModel = importViewModel,
-                                onBack = { importOpen = false; cashiersOpen = false; salesOpen = false; panelOpen = false; auditoriaOpen = false; contabilidadOpen = false },
+                                onBack = { importOpen = false; cashiersOpen = false; salesOpen = false; panelOpen = false; contabilidadOpen = false },
                                 onDone = {
                                     importOpen = false
                                     productsViewModel.refresh(session)
@@ -234,7 +228,6 @@ fun MainShell(
                                 },
                                 onOpenCajeros = { cashiersOpen = true },
                                 onOpenPanel = { panelOpen = true },
-                                onOpenAuditoria = { auditoriaOpen = true },
                                 onOpenContabilidad = { contabilidadOpen = true },
                                 onOpenVentas = { salesOpen = true },
                                 reviewSummary = if (session.user.isOwner && syncStatus.central) syncStatus.counts.text else null,
