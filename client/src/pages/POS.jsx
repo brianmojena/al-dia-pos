@@ -1,6 +1,6 @@
 import { useLocalRefresh } from '../lib/useLocalRefresh.js'
 import { useState, useEffect, useRef } from 'react'
-import { Search, Plus, Minus, Trash2, ShoppingCart, CheckCircle, X, Banknote, Smartphone, AlertCircle, CloudOff, DollarSign, Pencil } from 'lucide-react'
+import { Search, Plus, Minus, Trash2, ShoppingCart, CheckCircle, X, Banknote, Smartphone, AlertCircle, CloudOff, DollarSign, Pencil, ScanBarcode } from 'lucide-react'
 import { apiFetch, getToken, isElectron } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { subscribe as subscribeQueue, acknowledgeRejected } from '../lib/salesQueue'
@@ -16,6 +16,8 @@ import { newId as newSaleId } from '../lib/newId'
 import { formatQty, lineTotal, priceSuffix, roundQty, hasPack, lineUnits, formatPackStock } from '../lib/units'
 import { cashPaymentBreakdown, isMontevaldesCashEnabled } from '../lib/cashPayment.js'
 import { getSharedContext } from '../lib/sharedDevice.js'
+import BarcodeScanner from '../components/BarcodeScanner'
+import { findByBarcode, looksLikeCode, stockProblem } from '../lib/barcodeSale.js'
 
 const readSharedDraft = (key) => {
   try { const draft = key && JSON.parse(sessionStorage.getItem(key) || 'null'); return Array.isArray(draft?.cart) ? draft : { cart: [] } }
@@ -63,6 +65,18 @@ export default function POS() {
   const [rejected,          setRejected]          = useState([])
   const pendingCountRef = useRef(0)
   const searchRef = useRef(null)
+  const [scanning,          setScanning]          = useState(false)
+  const [lastAdded,         setLastAdded]         = useState('')
+  // Producto con paquete leído por código: falta elegir suelto o paquete.
+  const [choosing,          setChoosing]          = useState(null)
+  // El código vino del buscador (lector USB/Bluetooth): al cerrar un diálogo
+  // hay que devolverle el foco o la siguiente lectura se pierde.
+  const refocusRef = useRef(false)
+  useEffect(() => {
+    if (weighing || choosing || !refocusRef.current) return
+    refocusRef.current = false
+    searchRef.current?.focus()
+  }, [weighing, choosing])
   // Identificador de la venta en curso. Se mantiene entre reintentos para que el
   // servidor reconozca el reintento y no registre la venta dos veces; solo se
   // descarta cuando la venta se cierra con éxito.
@@ -158,7 +172,8 @@ export default function POS() {
   // Confirma el peso: fija la cantidad del producto en el carrito (no la suma —
   // volver a tocar el producto sirve para corregir el peso).
   const weighQty = parseFloat(String(weighInput).replace(',', '.'))
-  const weighValid = weighing && Number.isFinite(weighQty) && weighQty >= 0.001
+  // 8+ cifras seguidas es un código que el lector USB escribió aquí, no un peso.
+  const weighValid = weighing && !/^\d{8,}$/.test(String(weighInput).trim()) && Number.isFinite(weighQty) && weighQty >= 0.001
     && Math.abs(roundQty(weighQty) - weighQty) < 1e-9
   const confirmWeight = () => {
     if (!weighValid) return
@@ -166,7 +181,46 @@ export default function POS() {
     setCart(prev => prev.some(i => i.id === product.id)
       ? prev.map(i => i.id === product.id ? { ...i, quantity: weighQty } : i)
       : [...prev, { ...product, quantity: weighQty }])
+    setLastAdded(`${product.name} · ${formatQty(weighQty, product.unit)}`)
     setWeighing(null)
+  }
+
+  // Suma por código, por el mismo camino que tocar la tarjeta. addToCart ignora
+  // en silencio lo que pasa del stock; aquí se avisa porque no hay botón gris.
+  const addScanned = (product, isPack = false) => {
+    const problem = !product.unit && stockProblem(product, unitsInCart(cart, product.id), isPack)
+    if (problem) { setError(problem); setLastAdded(''); return false }
+    addToCart(product, isPack)
+    setLastAdded(product.unit ? '' : `${product.name}${isPack ? ` · paquete ×${product.pack_size}` : ''}`)
+    return true
+  }
+
+  const handleCode = (code) => {
+    // Con una pregunta abierta no se acepta otra lectura.
+    if (weighing || choosing) return false
+    setError('')
+    const product = findByBarcode(products, code)
+    if (!product) { setError('No hay ningún producto con ese código'); setLastAdded(''); return false }
+    if (hasPack(product) && !stockProblem(product, unitsInCart(cart, product.id))) {
+      setLastAdded('')
+      setChoosing(product)
+      return true
+    }
+    return addScanned(product)
+  }
+
+  const handleSearchEnter = (e) => {
+    if (e.key !== 'Enter') return
+    const text = e.currentTarget.value
+    const known = findByBarcode(products, text)
+    // Enter sobre un nombre no hace nada: la búsqueda sigue como siempre.
+    if (!known && !looksLikeCode(text)) return
+    e.preventDefault()
+    setSearch('')
+    refocusRef.current = true
+    handleCode(text)
+    // Sin diálogo el foco nunca salió del buscador.
+    if (!known || !(known.unit || hasPack(known))) refocusRef.current = false
   }
 
   const updateQty = (cartKey, delta) => {
@@ -418,6 +472,38 @@ export default function POS() {
         </div>
       )}
 
+      {scanning && (
+        <BarcodeScanner continuous onScan={handleCode} onClose={() => setScanning(false)}>
+          <div className="rounded-xl bg-gray-50 px-4 py-3" aria-live="polite">
+            <p className="text-sm text-gray-600 break-words">{lastAdded ? `Agregado: ${lastAdded}` : 'Pasa los productos de uno en uno.'}</p>
+            <p className="flex justify-between items-baseline mt-1">
+              <span className="text-gray-500 font-medium">Total</span>
+              <span className="text-2xl font-bold text-gray-900">{fmt(total)}</span>
+            </p>
+          </div>
+        </BarcodeScanner>
+      )}
+
+      {choosing && (
+        <div role="dialog" aria-modal="true" aria-label={choosing.name} className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setChoosing(null)} />
+          <div className="relative bg-white rounded-3xl p-5 shadow-2xl w-full max-w-xs max-h-full overflow-y-auto space-y-3">
+            <h3 className="text-lg font-bold text-gray-900 text-center break-words">{choosing.name}</h3>
+            {[false, true].map(isPack => (
+              <button
+                key={String(isPack)}
+                onClick={() => { addScanned(choosing, isPack); setChoosing(null) }}
+                disabled={!!stockProblem(choosing, unitsInCart(cart, choosing.id), isPack)}
+                className={`w-full py-4 rounded-2xl font-bold text-lg active:scale-95 transition-all disabled:opacity-40 ${isPack ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-[#007AFF]'}`}
+              >
+                {isPack ? `Paquete ×${choosing.pack_size} · ${fmt(choosing.pack_price)}` : `Suelto · ${fmt(choosing.sale_price)}`}
+              </button>
+            ))}
+            <button onClick={() => setChoosing(null)} className="w-full text-gray-400 py-3 text-sm">Cancelar</button>
+          </div>
+        </div>
+      )}
+
       {/* Payment method modal */}
       {showPaymentModal && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
@@ -550,23 +636,34 @@ export default function POS() {
         </div>
 
         {/* Search */}
-        <div className="relative mb-4">
-          <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-          <input
-            ref={searchRef}
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Buscar producto..."
-            className="w-full bg-white border border-gray-200 rounded-2xl pl-11 pr-4 py-3.5 text-base focus:outline-none focus:border-[#007AFF] focus:ring-1 focus:ring-[#007AFF] transition-colors shadow-sm"
-          />
-          {search && (
-            <button
-              onClick={() => setSearch('')}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-            >
-              <X size={16} />
-            </button>
-          )}
+        <div className="flex gap-2 mb-4">
+          <div className="relative flex-1 min-w-0">
+            <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            <input
+              ref={searchRef}
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              onKeyDown={handleSearchEnter}
+              placeholder="Buscar producto..."
+              className="w-full bg-white border border-gray-200 rounded-2xl pl-11 pr-4 py-3.5 text-base focus:outline-none focus:border-[#007AFF] focus:ring-1 focus:ring-[#007AFF] transition-colors shadow-sm"
+            />
+            {search && (
+              <button
+                onClick={() => setSearch('')}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => { setError(''); setLastAdded(''); setScanning(true) }}
+            className="shrink-0 min-h-[48px] flex items-center gap-1.5 px-3 rounded-2xl bg-[#007AFF] text-white font-semibold text-sm active:scale-95 transition-all shadow-sm"
+          >
+            <ScanBarcode size={20} />
+            Escanear
+          </button>
         </div>
 
         {/* Product grid */}

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import { createScanGate } from '../lib/barcodeSale.js'
+
+const vibrate = () => { try { navigator.vibrate?.(80) } catch { /* sin vibración no pasa nada */ } }
 
 /**
  * Lector de código de barras con la cámara (EAN-13, EAN-8, UPC, Code-128,
@@ -8,6 +11,10 @@ import { X } from 'lucide-react'
  * mesas sin cámara, el permiso denegado y el contexto no seguro (getUserMedia
  * exige HTTPS o localhost — en cualquier otro caso se sigue poder teclear).
  *
+ * Con `continuous` la cámara sigue abierta: cada código nuevo llama a onScan
+ * (que devuelve false si no se agregó, para no vibrar), `children` muestra el
+ * resultado y "Listo" cierra.
+ *
  * El decodificador (@zxing/browser) se importa dinámicamente para que su peso
  * quede en un chunk aparte que solo se baja al abrir el escáner — y que el
  * precache del service worker deja disponible sin conexión.
@@ -15,7 +22,7 @@ import { X } from 'lucide-react'
  * Mismo patrón de overlay que Modal.jsx: bottom-sheet en móvil, centrado en
  * pantallas grandes, Escape cierra.
  */
-export function BarcodeScanner({ title = 'Escanear código de barras', onScan, onClose }) {
+export function BarcodeScanner({ title = 'Escanear código de barras', onScan, onClose, continuous = false, children }) {
   const videoRef = useRef(null)
   const controlsRef = useRef(null)
   const [status, setStatus] = useState('starting') // starting | scanning | error
@@ -25,6 +32,14 @@ export function BarcodeScanner({ title = 'Escanear código de barras', onScan, o
   // sería un parpadeo por cada tecla que se teclea detrás del modal.
   const onScanRef = useRef(onScan)
   onScanRef.current = onScan
+
+  const gateRef = useRef(null)
+  gateRef.current ??= createScanGate()
+
+  const deliver = (code) => {
+    const added = onScanRef.current?.(code)
+    if (continuous && added !== false) vibrate()
+  }
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose?.() }
@@ -58,8 +73,12 @@ export function BarcodeScanner({ title = 'Escanear código de barras', onScan, o
           videoRef.current,
           (result) => {
             if (cancelled || !result) return
+            if (continuous) {
+              if (gateRef.current(result.getText())) deliver(result.getText())
+              return
+            }
             controlsRef.current?.stop()
-            try { navigator.vibrate?.(80) } catch { /* sin vibración no pasa nada */ }
+            vibrate()
             onScanRef.current?.(result.getText())
           },
         )
@@ -92,7 +111,8 @@ export function BarcodeScanner({ title = 'Escanear código de barras', onScan, o
     e.preventDefault()
     const code = manual.trim().replace(/\s+/g, ' ')
     if (!code) return
-    onScanRef.current?.(code)
+    deliver(code)
+    if (continuous) setManual('')
   }
 
   return (
@@ -121,6 +141,14 @@ export function BarcodeScanner({ title = 'Escanear código de barras', onScan, o
               </div>
             )}
           </div>
+          {continuous && (
+            <div className="space-y-3">
+              {children}
+              <button type="button" onClick={onClose} className="w-full min-h-[48px] rounded-xl bg-green-600 text-white font-bold text-lg">
+                Listo
+              </button>
+            </div>
+          )}
           <p className="text-xs text-gray-500" aria-live="polite">
             {status === 'error'
               ? error
