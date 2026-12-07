@@ -107,6 +107,8 @@ Copy `.env.example` to `.env`:
 | `GROQ_API_KEY` | no | Redacción de informes; sin ella solo se generan informes deterministas |
 | `AUDIT_ENABLED` | no | `1` encola cierres para auditoría; `0` es el rollback |
 | `GROQ_AUDIT_MODEL` | no | Modelo de Groq; por defecto `openai/gpt-oss-120b` |
+| `GROQ_VISION_MODEL` | no | Modelo para leer facturas y listas de mercancía; por defecto `qwen/qwen3.8-27b` |
+| `AI_READS_PER_DAY` | no | Lecturas de facturas por tienda y día; por defecto 30 |
 | `AUDIT_MAX_LLM_PER_DAY_PER_SHOP` | no | Tope diario de llamadas al modelo por tienda (100 por defecto; `0` desactiva) |
 | `AUDIT_WORKER_TIME_BUDGET_MS` | no | Tiempo máximo por invocación del cron (30 s por defecto, 35 s máximo) |
 

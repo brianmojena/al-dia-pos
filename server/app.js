@@ -22,6 +22,8 @@ app.use(cors());
 // superaba y respondía 500. 1 MB cubre con holgura las importaciones y los lotes de sincronización, y queda por debajo
 // del tope de 4,5 MB del cuerpo de una función de Vercel.
 const JSON_BODY_LIMIT = '1mb';
+// Va antes del límite global: las fotos de la factura necesitan más, y solo se leen tras autenticar.
+app.post('/api/products/read-list', require('./routes/readList'));
 app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
 // El cron externo no tiene una sesión de usuario: se autentica con CRON_SECRET.

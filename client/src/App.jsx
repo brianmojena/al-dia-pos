@@ -22,6 +22,7 @@ import Auditoria from './pages/Auditoria'
 import Contabilidad from './pages/Contabilidad'
 import Inventario from './pages/Inventario'
 import ImportarProductos from './pages/ImportarProductos'
+import CargarMercancia from './pages/CargarMercancia'
 import CatalogoPublico from './pages/CatalogoPublico'
 import TiendaOnline from './pages/TiendaOnline'
 import { isElectron } from './lib/api'
@@ -83,6 +84,7 @@ export default function App() {
                   reservas. En el escritorio offline no hay nada que ver. */}
               <Route path="tienda-online" element={<TiendaOnline />} />
               <Route path="products/importar" element={<ImportarProductos />} />
+              <Route path="products/cargar" element={<CargarMercancia />} />
             </Route>
 
             {/* Panel de administración: confirmar tiendas nuevas (el servidor

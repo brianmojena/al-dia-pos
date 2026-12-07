@@ -392,6 +392,14 @@ async function initDb() {
       UNIQUE (user_id, cash_close_id, source_revision)
     );
 
+    -- Lecturas de facturas/listas con IA por tienda y día: topa el gasto.
+    CREATE TABLE IF NOT EXISTS ai_reads (
+      user_id INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      reads INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, day)
+    );
+
     CREATE TABLE IF NOT EXISTS schema_migrations (
       key TEXT PRIMARY KEY,
       applied_at TEXT NOT NULL DEFAULT (datetime('now'))
