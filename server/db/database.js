@@ -326,6 +326,28 @@ async function initDb() {
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
 
+    -- Bitácora de eventos "negativos" del carrito (quitar, bajar cantidad, vaciar).
+    -- Mejor esfuerzo; se borra lo de más de 90 días en cada envío.
+    CREATE TABLE IF NOT EXISTS register_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      client_event_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      account_id INTEGER,
+      account_email TEXT,
+      register_id TEXT,
+      product_id INTEGER,
+      product_name TEXT,
+      quantity REAL,
+      amount REAL,
+      cart_total REAL,
+      draft_sale_id TEXT,
+      occurred_at TEXT NOT NULL,
+      received_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (user_id, client_event_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_register_events_user ON register_events(user_id, occurred_at);
+
     CREATE TABLE IF NOT EXISTS cash_withdrawals (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,
@@ -579,6 +601,9 @@ async function initDb() {
     // cámara para dar de alta productos sin tipear. NULL = el producto no tiene
     // código; vacío se guarda como NULL para que el índice parcial lo ignore.
     'ALTER TABLE products ADD COLUMN barcode TEXT',
+    // Hora en que la venta/cierre llegó al servidor (siempre datetime('now')); NULL = anterior a esta columna.
+    'ALTER TABLE sales ADD COLUMN received_at TEXT',
+    'ALTER TABLE cash_closes ADD COLUMN received_at TEXT',
   ];
   for (const sql of addColumns) {
     try { await db.execute(sql); } catch (_) { /* la columna ya existe */ }

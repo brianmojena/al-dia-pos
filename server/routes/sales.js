@@ -461,12 +461,13 @@ router.post('/', asyncHandler(async (req, res) => {
       }
     }
 
+    // received_at: con internet el retraso (received_at - created_at) es ≈ 0; solo dice algo en ventas de cola offline (sold_at).
     const saleResult = await tx.execute({
       sql: `INSERT INTO sales
               (user_id, client_sale_id, total, profit, payment_method, transfer_amount,
                foreign_currency, foreign_amount, exchange_rate, shop_rate, cash_received,
-               register_id, account_id, account_email, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`,
+               register_id, account_id, account_email, created_at, received_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))`,
       args: [req.userId, client_sale_id, total, profit, payment_method, transferAmount,
              foreign.foreign_currency, foreign.foreign_amount, foreign.exchange_rate, foreign.shop_rate,
              finalCashReceived, registerId, account.id, account.email, operationDate],

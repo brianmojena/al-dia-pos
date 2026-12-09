@@ -21,6 +21,7 @@ import { networkFetch as apiFetch, getToken, isElectron } from './network.js'
 import { accountKeyFromToken, splitByAccount, logoutBlockers } from './queueOwnership.js'
 import { requestPersistentStorage } from './storagePersistence.js'
 import { getSharedContext, getSharedCredential } from './sharedDevice.js'
+import { flushEvents } from './eventLog.js'
 
 const QUEUE_KEY = 'mypimes_sales_queue'
 const REJECTED_KEY = 'mypimes_rejected_sales'
@@ -226,6 +227,7 @@ export async function flushQueue() {
     if (accountKey && currentAccountKey() === accountKey) await reportRejected(accountKey)
   } finally {
     flushing = false
+    flushEvents() // bitácora del carrito: sube al recuperar red; nunca lanza
     await notify()
   }
 }
