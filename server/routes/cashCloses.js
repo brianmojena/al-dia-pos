@@ -10,6 +10,7 @@ const { paymentSplit, purchaseSplit, withdrawalSplit, round2 } = require('../lib
 const { CashCloseCorrectionError, closeDetails, correctCashClose } = require('../lib/cashCloseCorrections');
 const { operationOf, OperationError } = require('../lib/clientOperations');
 const { withdrawalScopeSql } = require('../lib/withdrawalScope');
+const { computeActivity } = require('../lib/closeActivity');
 
 /**
  * Arqueo de caja por CAJA, no por tienda.
@@ -395,6 +396,30 @@ router.get('/:id', asyncHandler(async (req, res) => {
   res.json(details);
 }));
 
+// Cómo fue el día de esta caja (indicios para el dueño, no pruebas).
+router.get('/:id/activity', requireOwner, asyncHandler(async (req, res) => {
+  const closeId = Number(req.params.id);
+  if (!Number.isInteger(closeId) || closeId <= 0) return res.status(400).json({ error: 'ID de cierre inválido' });
+  const db = getDb();
+  const close = (await db.execute({ sql: 'SELECT * FROM cash_closes WHERE id = ? AND user_id = ?', args: [closeId, req.userId] })).rows[0];
+  if (!close) return res.status(404).json({ error: 'Cierre de caja no encontrado' });
+  const rows = async (sql, args) => (await db.execute({ sql, args })).rows;
+  const period = [req.userId, close.opened_at, close.closed_at];
+  const [sales, events, corrections, stockEntries, withdrawals, expenses] = await Promise.all([
+    rows('SELECT id, total, cash_received, created_at, received_at FROM sales WHERE user_id = ? AND cash_close_id = ?', [req.userId, closeId]),
+    close.register_id
+      ? rows('SELECT kind, amount FROM register_events WHERE user_id = ? AND register_id = ? AND occurred_at >= ? AND occurred_at <= ?',
+          [req.userId, close.register_id, close.opened_at, close.closed_at])
+      : [],
+    rows('SELECT action FROM sale_corrections WHERE user_id = ? AND cash_close_id = ?', [req.userId, closeId]),
+    // Stock, gastos y correcciones no guardan caja: se toma el periodo de la tienda.
+    rows("SELECT id FROM stock_entries WHERE user_id = ? AND kind = 'correccion' AND created_at >= ? AND created_at <= ?", period),
+    rows('SELECT id FROM cash_withdrawals WHERE user_id = ? AND cash_close_id = ? AND voided_at IS NULL', [req.userId, closeId]),
+    rows('SELECT id FROM expenses WHERE user_id = ? AND voided_at IS NULL AND created_at >= ? AND created_at <= ?', period),
+  ]);
+  res.json(computeActivity({ close, sales, events, corrections, stockEntries, withdrawals, expenses }));
+}));
+
 router.put('/:id', requireOwner, asyncHandler(async (req, res) => {
   const closeId = Number(req.params.id);
   if (!Number.isInteger(closeId) || closeId <= 0) return res.status(400).json({ error: 'ID de cierre inválido' });
@@ -593,10 +618,10 @@ router.post('/', asyncHandler(async (req, res) => {
                register_id, overlap_sales, account_id, account_email, closed_at,
                expected_usd, counted_usd, difference_usd,
                expected_eur, counted_eur, difference_eur,
-               withdrawn_cash, withdrawn_transfer, withdrawn_usd, withdrawn_eur)
+               withdrawn_cash, withdrawn_transfer, withdrawn_usd, withdrawn_eur, received_at)
             VALUES (?, ?, COALESCE(?, datetime('now')), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')),
                     ?, ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?)`,
+                    ?, ?, ?, ?, datetime('now'))`,
       args: [
         req.userId, client_close_id, openedAt, float, expectedCash,
         counted, counted - expectedCash,

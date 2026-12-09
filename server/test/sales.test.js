@@ -181,4 +181,21 @@ test('ventas: concurrencia e idempotencia', async (t) => {
       'no debe quedar ninguna venta registrada'
     );
   });
+
+  await t.test('received_at es la hora del servidor aunque created_at venga de sold_at', async () => {
+    const token = await registerUser(ctx.api);
+    const productId = await createProduct(ctx.api, token, { name: 'Pan', stock: 10 });
+    const items = [{ product_id: productId, quantity: 1, unit_price: 100 }];
+    const dosHoras = new Date(Date.now() - 2 * 3600_000).toISOString();
+
+    const offline = await ctx.api('POST', '/api/sales', { token, body: { items, client_sale_id: 'ra-1', sold_at: dosHoras } });
+    const online = await ctx.api('POST', '/api/sales', { token, body: { items, client_sale_id: 'ra-2' } });
+    const row = async (id) => (await ctx.db.execute({ sql: "SELECT created_at, received_at, (julianday('now') - julianday(received_at)) * 86400 AS age FROM sales WHERE id = ?", args: [id] })).rows[0];
+
+    const a = await row(offline.body.id);
+    assert.equal(a.created_at, dosHoras.slice(0, 19).replace('T', ' '));
+    assert.ok(a.age >= 0 && a.age < 30, 'received_at es ahora, no la hora del aparato');
+    const b = await row(online.body.id);
+    assert.equal(b.created_at, b.received_at, 'con internet ambas horas coinciden');
+  });
 });

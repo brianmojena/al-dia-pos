@@ -285,4 +285,38 @@ test('cierre de caja', async (t) => {
     assert.equal(Number(res.body.sales_count), 2);
     assert.equal(Number(res.body.expected_cash), 700);
   });
+
+  await t.test('received_at y actividad del día', async (t) => {
+    const token = await registerUser(ctx.api);
+    const productId = await createProduct(ctx.api, token, { name: 'Pan', stock: 20 });
+    await venta(ctx.api, token, { productId, quantity: 1, unit_price: 100 });
+    await ctx.api('POST', '/api/sales', { token, body: { register_id: 'web', items: [{ product_id: productId, quantity: 2, unit_price: 100 }] } });
+    const ev = { kind: 'cart_remove', product_name: 'Pan', amount: 100, register_id: 'web' };
+    assert.equal((await ctx.api('POST', '/api/events', { token, body: { events: [{ ...ev, client_event_id: 'e1' }] } })).status, 200);
+
+    const close = await ctx.api('POST', '/api/cash-closes', { token, body: { counted_cash: 200, register_id: 'web' } });
+    assert.equal(close.status, 201);
+    const stored = (await ctx.db.execute({ sql: "SELECT (julianday('now') - julianday(received_at)) * 86400 AS age FROM cash_closes WHERE id = ?", args: [close.body.id] })).rows[0];
+    assert.ok(stored.age >= 0 && stored.age < 30, 'el cierre guarda received_at');
+
+    await t.test('dueño: 200 con la forma completa', async () => {
+      const res = await ctx.api('GET', `/api/cash-closes/${close.body.id}/activity`, { token });
+      assert.equal(res.status, 200);
+      assert.deepEqual(Object.keys(res.body).sort(), ['bigSales', 'cart', 'corrections', 'endLoad', 'gaps', 'hourly', 'late', 'cart'].sort().filter((k, i, a) => a.indexOf(k) === i));
+      assert.equal(res.body.bigSales.length, 2, 'la caja web también cubre las ventas sin caja');
+      assert.equal(res.body.cart.removed_lines, 1);
+      assert.equal(res.body.late.count, 0);
+    });
+
+    await t.test('cajero: 403', async () => {
+      const { token: cajero } = await createCashier(ctx.api, token);
+      assert.equal((await ctx.api('GET', `/api/cash-closes/${close.body.id}/activity`, { token: cajero })).status, 403);
+    });
+
+    await t.test('cierre de otra tienda o inexistente: 404', async () => {
+      const otra = await registerUser(ctx.api);
+      assert.equal((await ctx.api('GET', `/api/cash-closes/${close.body.id}/activity`, { token: otra })).status, 404);
+      assert.equal((await ctx.api('GET', '/api/cash-closes/999999/activity', { token })).status, 404);
+    });
+  });
 });

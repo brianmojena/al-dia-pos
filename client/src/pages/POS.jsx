@@ -16,6 +16,7 @@ import { newId as newSaleId } from '../lib/newId'
 import { formatQty, lineTotal, priceSuffix, roundQty, hasPack, lineUnits, formatPackStock } from '../lib/units'
 import { cashPaymentBreakdown, isMontevaldesCashEnabled } from '../lib/cashPayment.js'
 import { getSharedContext } from '../lib/sharedDevice.js'
+import { logEvent, flushEvents } from '../lib/eventLog.js'
 import BarcodeScanner from '../components/BarcodeScanner'
 import { findByBarcode, looksLikeCode, stockProblem } from '../lib/barcodeSale.js'
 
@@ -223,7 +224,19 @@ export default function POS() {
     if (!known || !(known.unit || hasPack(known))) refocusRef.current = false
   }
 
+  // Bitácora de lo que se quita del carrito antes de cobrar (no cambia el carrito).
+  const logCartEvent = (kind, line, quantity) => logEvent(kind, {
+    product_id: line.id, product_name: line.name, quantity,
+    amount: lineTotal(quantity, line.price ?? line.sale_price),
+    cart_total: total, draft_sale_id: saleIdRef.current, register_id: 'web',
+  })
+
   const updateQty = (cartKey, delta) => {
+    const logged = delta < 0 && cart.find(i => lineKey(i) === cartKey)
+    if (logged) {
+      if (logged.quantity + delta <= 0) logCartEvent('cart_remove', logged, logged.quantity)
+      else logCartEvent('cart_qty_down', logged, -delta)
+    }
     setCart(prev => {
       const line = prev.find(i => lineKey(i) === cartKey)
       if (!line) return prev
@@ -244,7 +257,11 @@ export default function POS() {
     })
   }
 
-  const removeFromCart = (cartKey) => setCart(prev => prev.filter(i => lineKey(i) !== cartKey))
+  const removeFromCart = (cartKey) => {
+    const line = cart.find(i => lineKey(i) === cartKey)
+    if (line) logCartEvent('cart_remove', line, line.quantity)
+    setCart(prev => prev.filter(i => lineKey(i) !== cartKey))
+  }
 
   const total     = cart.reduce((s, i) => s + lineTotal(i.quantity, i.price ?? i.sale_price), 0)
   // Un producto por peso cuenta como una línea. Un paquete = 1 item, como hoy los sueltos.
@@ -291,6 +308,7 @@ export default function POS() {
 
       if (res.ok) {
         saleIdRef.current = null   // venta cerrada: la siguiente empieza con id nuevo
+        flushEvents()
         setCart([])
         setShowCart(false)
         setLastPayment(payment)
@@ -799,7 +817,7 @@ export default function POS() {
           </button>
           {cart.length > 0 && (
             <button
-              onClick={() => { if (!shared || window.confirm('¿Vaciar el carrito sin cobrar?')) { saleIdRef.current = null; setCart([]) } }}
+              onClick={() => { if (!shared || window.confirm('¿Vaciar el carrito sin cobrar?')) { logEvent('cart_clear', { quantity: cart.length, amount: total, cart_total: total, draft_sale_id: saleIdRef.current, register_id: 'web' }); saleIdRef.current = null; setCart([]) } }}
               className="w-full text-gray-400 py-2 text-sm hover:text-gray-600 transition-colors mt-2"
             >
               Cancelar venta

@@ -219,6 +219,6 @@ function monthBounds(monthStr, timeZone = TIME_ZONE) {
 }
 
 module.exports = {
-  TIME_ZONE, todayBounds, boundsForDate, businessToday, toSqlUtc, startOfLocalDay, shopLocalLabel,
+  TIME_ZONE, todayBounds, boundsForDate, businessToday, toSqlUtc, startOfLocalDay, shopLocalLabel, instantFrom,
   shopLocalDate, shopLocalTime, businessCurrentMonth, monthBounds,
 };

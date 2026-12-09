@@ -41,6 +41,7 @@ app.use('/api/admin', requireAuth, requireAdmin, require('./routes/admin'));
 app.use('/api/products',  requireAuth, productsRouter);
 app.use('/api/warehouse', requireAuth, require('./routes/warehouse'));
 app.use('/api/sales',     requireAuth, salesRouter);
+app.use('/api/events',    requireAuth, require('./routes/events'));
 // El dashboard dice cuánto se vendió hoy — justo lo que un cajero no puede
 // saber antes de declarar el efectivo contado.
 app.use('/api/dashboard', requireAuth, requireOwner, dashboardRouter);
