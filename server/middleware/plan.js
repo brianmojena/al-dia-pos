@@ -4,7 +4,7 @@ const { planOf } = require('../lib/plans');
 /**
  * Requiere que el plan de la tienda sea 'enterprise'. Responde 403 si no lo es.
  */
-async function requireEnterprise(req, res, next) {
+const enterpriseOnly = (message) => async (req, res, next) => {
   try {
     const result = await getDb().execute({
       sql: 'SELECT plan FROM users WHERE id = ?',
@@ -15,7 +15,7 @@ async function requireEnterprise(req, res, next) {
 
     if (planOf(plan) !== 'enterprise') {
       return res.status(403).json({
-        error: 'La contabilidad es parte del plan Enterprise',
+        error: message,
         code: 'PLAN_REQUIRED',
       });
     }
@@ -23,6 +23,8 @@ async function requireEnterprise(req, res, next) {
   } catch (error) {
     next(error);
   }
-}
+};
 
-module.exports = { requireEnterprise };
+const requireEnterprise = enterpriseOnly('La contabilidad es parte del plan Enterprise');
+
+module.exports = { enterpriseOnly, requireEnterprise };

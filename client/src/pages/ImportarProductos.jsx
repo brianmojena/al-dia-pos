@@ -116,6 +116,14 @@ export default function ImportarProductos({ target = 'productos' }) {
     }
   }
 
+  const actionBadge = (r) => (
+    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+      r.action === 'crear' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
+    }`}>
+      {r.action === 'crear' ? 'Nuevo' : 'Actualiza'}
+    </span>
+  )
+
   if (done) return (
     <div className="p-5 md:p-8 max-w-2xl mx-auto">
       <div className="bg-green-500 text-white rounded-3xl p-8 text-center shadow-lg shadow-green-200 mb-5">
@@ -147,7 +155,7 @@ export default function ImportarProductos({ target = 'productos' }) {
   return (
     <div className="p-5 md:p-8 max-w-3xl mx-auto pb-32">
       <div className="flex items-center gap-3 mb-5">
-        <Link to={T.back} className="p-2 -ml-2 rounded-xl hover:bg-gray-100 text-gray-400 transition-colors">
+        <Link to={T.back} className="p-2.5 -ml-2.5 rounded-xl hover:bg-gray-100 text-gray-400 transition-colors">
           <ArrowLeft size={20} />
         </Link>
         <h2 className="text-2xl font-bold text-gray-900">{T.title}</h2>
@@ -184,8 +192,8 @@ export default function ImportarProductos({ target = 'productos' }) {
           </button>
         </div>
         {fileName && (
-          <p className="flex items-center gap-1.5 text-xs text-gray-500 mt-3">
-            <FileSpreadsheet size={14} /> {fileName}
+          <p className="flex items-center gap-1.5 text-xs text-gray-500 mt-3 break-all">
+            <FileSpreadsheet size={14} className="shrink-0" /> {fileName}
           </p>
         )}
         {showPaste && (
@@ -195,7 +203,7 @@ export default function ImportarProductos({ target = 'productos' }) {
             onChange={e => onPaste(e.target.value)}
             rows={7}
             placeholder={'Selecciona las celdas en Excel (incluida la fila de títulos), cópialas y pégalas aquí.\n\n' + T.pasteHint}
-            className="w-full mt-3 border border-gray-200 rounded-xl px-4 py-3 text-sm font-mono focus:outline-none focus:border-[#007AFF] focus:ring-1 focus:ring-[#007AFF]"
+            className="w-full mt-3 border border-gray-200 rounded-xl px-4 py-3 text-base sm:text-sm font-mono focus:outline-none focus:border-[#007AFF] focus:ring-1 focus:ring-[#007AFF]"
           />
         )}
       </div>
@@ -244,7 +252,7 @@ export default function ImportarProductos({ target = 'productos' }) {
                 Estas filas no se van a importar
               </p>
               {invalid.slice(0, 50).map(r => (
-                <div key={r.line} className="px-5 py-2.5 border-b border-gray-50 last:border-0 text-sm">
+                <div key={r.line} className="px-5 py-2.5 border-b border-gray-50 last:border-0 text-sm break-words">
                   <span className="font-semibold text-gray-900">Fila {r.line}</span>
                   {r.name && <span className="text-gray-500"> · {r.name}</span>}
                   <span className="block text-red-600 text-xs mt-0.5">{r.errors.join(' · ')}</span>
@@ -261,29 +269,29 @@ export default function ImportarProductos({ target = 'productos' }) {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-gray-100 text-xs text-gray-400 uppercase tracking-wider">
-                      <th className="text-left px-4 py-3 font-semibold">Producto</th>
+                    <tr className="border-b border-gray-100 text-xs text-gray-400 uppercase sm:tracking-wider">
+                      <th className="text-left px-2 sm:px-4 py-3 font-semibold">Producto</th>
                       {isWarehouse
-                        ? <><th className="text-left px-3 py-3 font-semibold">Unidad</th><th className="text-right px-3 py-3 font-semibold">Costo</th></>
-                        : <><th className="text-right px-3 py-3 font-semibold">Venta</th><th className="text-right px-3 py-3 font-semibold hidden sm:table-cell">Compra</th></>}
-                      <th className="text-right px-3 py-3 font-semibold">{T.amountLabel}</th>
-                      <th className="px-4 py-3" />
+                        ? <><th className="text-left px-2 sm:px-3 py-3 font-semibold hidden sm:table-cell">Unidad</th><th className="text-right px-2 sm:px-3 py-3 font-semibold">Costo</th></>
+                        : <><th className="text-right px-2 sm:px-3 py-3 font-semibold">Venta</th><th className="text-right px-2 sm:px-3 py-3 font-semibold hidden sm:table-cell">Compra</th></>}
+                      <th className="text-right px-2 sm:px-3 py-3 font-semibold">{T.amountLabel}</th>
+                      <th className="px-2 sm:px-4 py-3 hidden sm:table-cell" />
                     </tr>
                   </thead>
                   <tbody>
                     {valid.slice(0, PREVIEW_LIMIT).map(r => (
                       <tr key={r.line} className="border-b border-gray-50 last:border-0">
-                        <td className="px-4 py-2.5 font-medium text-gray-900">{r.name}</td>
-                        {isWarehouse
-                          ? <><td className="px-3 py-2.5 text-gray-500">{r.unit || 'pieza'}</td><td className="px-3 py-2.5 text-right font-semibold">{fmt(r.cost)}</td><td className="px-3 py-2.5 text-right">{r.quantity ?? '—'}</td></>
-                          : <><td className="px-3 py-2.5 text-right font-semibold">{fmt(r.sale_price)}</td><td className="px-3 py-2.5 text-right text-gray-400 hidden sm:table-cell">{fmt(r.purchase_price)}</td><td className="px-3 py-2.5 text-right">{r.stock ?? '—'}</td></>}
-                        <td className="px-4 py-2.5 text-right">
-                          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                            r.action === 'crear' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
-                          }`}>
-                            {r.action === 'crear' ? 'Nuevo' : 'Actualiza'}
+                        <td className="px-2 sm:px-4 py-2.5 font-medium text-gray-900 [overflow-wrap:anywhere]">
+                          {r.name}
+                          <span className="flex items-center gap-1.5 mt-1 sm:hidden">
+                            {actionBadge(r)}
+                            {isWarehouse && <span className="text-xs font-normal text-gray-500">{r.unit || 'pieza'}</span>}
                           </span>
                         </td>
+                        {isWarehouse
+                          ? <><td className="px-2 sm:px-3 py-2.5 text-gray-500 hidden sm:table-cell">{r.unit || 'pieza'}</td><td className="px-2 sm:px-3 py-2.5 text-right font-semibold">{fmt(r.cost)}</td><td className="px-2 sm:px-3 py-2.5 text-right">{r.quantity ?? '—'}</td></>
+                          : <><td className="px-2 sm:px-3 py-2.5 text-right font-semibold">{fmt(r.sale_price)}</td><td className="px-2 sm:px-3 py-2.5 text-right text-gray-400 hidden sm:table-cell">{fmt(r.purchase_price)}</td><td className="px-2 sm:px-3 py-2.5 text-right">{r.stock ?? '—'}</td></>}
+                        <td className="px-2 sm:px-4 py-2.5 text-right hidden sm:table-cell">{actionBadge(r)}</td>
                       </tr>
                     ))}
                   </tbody>

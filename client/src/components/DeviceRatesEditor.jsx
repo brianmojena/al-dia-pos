@@ -39,12 +39,12 @@ export default function DeviceRatesEditor({ rates, fmt, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-white rounded-3xl p-6 shadow-2xl w-80 mx-4">
+      <div className="relative bg-white rounded-3xl p-5 sm:p-6 shadow-2xl w-full max-w-xs max-h-full overflow-y-auto">
         <div className="flex items-center justify-between mb-1">
           <h3 className="text-lg font-bold text-gray-900">Tasa de cambio</h3>
-          <button onClick={onClose} className="p-1.5 hover:bg-gray-100 rounded-lg"><X size={18} className="text-gray-400" /></button>
+          <button onClick={onClose} className="p-[11px] -mr-2 hover:bg-gray-100 rounded-lg"><X size={18} className="text-gray-400" /></button>
         </div>
         <p className="text-xs text-gray-400 mb-5">
           Se guarda en este aparato, aunque no haya internet. El dueño ve a qué tasa cobraste cada venta.
@@ -69,7 +69,7 @@ export default function DeviceRatesEditor({ rates, fmt, onClose }) {
                   {shop == null ? 'La tienda no tiene tasa puesta' : `Tienda: ${fmt(shop)}`}
                 </span>
                 {shop != null && Number(drafts[currency]) !== shop && (
-                  <button onClick={() => useShop(currency)} className="font-semibold text-amber-700">
+                  <button onClick={() => useShop(currency)} className="min-h-[40px] font-semibold text-amber-700">
                     Usar la de la tienda
                   </button>
                 )}

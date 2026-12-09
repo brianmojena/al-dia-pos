@@ -171,7 +171,7 @@ export default function Divisas() {
               type="button"
               aria-pressed={kind === k}
               onClick={() => switchKind(k)}
-              className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-colors ${
+              className={`flex-1 min-h-[40px] py-2 rounded-lg text-sm font-semibold transition-colors ${
                 kind === k ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
@@ -205,11 +205,11 @@ export default function Divisas() {
                 onChange={(e) => setRateDraft(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && validRate) setEditingRate(false) }}
                 placeholder={venta ? 'A cuánto lo vendes' : 'A cuánto lo compras'}
-                className="flex-1 min-w-0 px-2 py-1 text-base font-bold rounded-lg border border-amber-200 focus:outline-none focus:ring-2 focus:ring-amber-300"
+                className="flex-1 min-w-0 px-2 py-2 text-base font-bold rounded-lg border border-amber-200 focus:outline-none focus:ring-2 focus:ring-amber-300"
               />
               <span className="text-sm text-amber-800 flex-shrink-0">CUP</span>
               {validRate && (
-                <button type="button" onClick={() => setEditingRate(false)} className="text-xs font-bold text-amber-800 px-2 py-1 rounded-lg bg-amber-100">
+                <button type="button" onClick={() => setEditingRate(false)} className="text-xs font-bold text-amber-800 min-w-[40px] min-h-[40px] px-2 py-1 rounded-lg bg-amber-100">
                   OK
                 </button>
               )}
@@ -218,7 +218,7 @@ export default function Divisas() {
             <button
               type="button"
               onClick={startEditingRate}
-              className="w-full flex items-center justify-between text-sm"
+              className="w-full min-h-[40px] flex flex-wrap items-center justify-between gap-x-2 text-sm"
               title={`Toca para cambiar la tasa de esta ${word}`}
             >
               <span className="font-semibold text-amber-800">1 {currency} = {fmt(rate)}</span>
@@ -250,7 +250,7 @@ export default function Divisas() {
 
         <div className="mt-3 min-h-[44px]">
           {validAmount && validRate && (
-            <div className="flex justify-between items-center bg-blue-50 rounded-xl px-4 py-2.5">
+            <div className="flex flex-wrap justify-between items-center gap-x-2 bg-blue-50 rounded-xl px-4 py-2.5">
               <span className="text-sm font-semibold text-blue-800">{venta ? 'Cobras, en pesos' : 'Pagas, en pesos'}</span>
               <span className="text-xl font-bold text-[#007AFF]">{fmt(cup)}</span>
             </div>
@@ -266,7 +266,7 @@ export default function Divisas() {
         <button
           onClick={confirm}
           disabled={submitting || !validAmount || !validRate}
-          className="w-full mt-3 bg-gray-900 text-white py-4 rounded-2xl font-bold text-base active:scale-95 transition-all disabled:opacity-40"
+          className="w-full mt-3 bg-gray-900 text-white px-3 py-4 rounded-2xl font-bold text-base active:scale-95 transition-all disabled:opacity-40"
         >
           {submitting ? 'Guardando…'
             : !validRate ? 'Escribe la tasa'

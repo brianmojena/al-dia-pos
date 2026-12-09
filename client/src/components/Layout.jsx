@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Package, ShoppingCart, ClipboardList, Calculator, ArrowLeftRight, Warehouse, LogOut, CloudOff, ShieldCheck, Sparkles, MoreHorizontal, X, BookOpen, Globe } from 'lucide-react'
+import { LayoutDashboard, Package, ShoppingCart, ClipboardList, Calculator, ArrowLeftRight, Warehouse, LogOut, CloudOff, ShieldCheck, MoreHorizontal, X, BookOpen, Globe } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { flushQueue, getLogoutBlockers } from '../lib/salesQueue'
 import { splitMobileNav, isMoreActive } from '../lib/mobileNav.js'
@@ -25,8 +25,6 @@ const navItems = [
   { to: '/products',  icon: Package,         label: 'Productos'                    },
   { to: '/almacen',   icon: Warehouse,       label: 'Almacén',   warehouse: true   },
   { to: '/sales',     icon: ClipboardList,   label: 'Historial'                    },
-  // Los informes de auditoría los genera la nube; el escritorio offline no los tiene.
-  { to: '/auditoria', icon: Sparkles,        label: 'Auditoría',   ownerOnly: true, cloudOnly: true },
   // La contabilidad es solo para plan Enterprise.
   { to: '/contabilidad', icon: BookOpen,     label: 'Contabilidad', ownerOnly: true, cloudOnly: true },
   // La tienda online vive en la nube: la página pública /t/<slug> y las
