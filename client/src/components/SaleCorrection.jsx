@@ -4,10 +4,11 @@ import { apiFetch, isElectron } from '../lib/api'
 import { syncOffline } from '../lib/offlineClient.js'
 import { useAuth } from '../context/AuthContext'
 import { paymentLabel, foreignNeeded, fmtForeign } from '../lib/payment'
+import { CUBA_ZONE } from '../lib/dates'
 import { accountLabel } from '../lib/accountLabel'
 
 const fmt = (n) => '$ ' + new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(Math.round(n || 0))
-const when = (s) => new Date(String(s).replace(' ', 'T') + 'Z').toLocaleString()
+const when = (s) => new Date(String(s).replace(' ', 'T') + 'Z').toLocaleString(undefined, { timeZone: CUBA_ZONE })
 const num = (v) => parseFloat(String(v ?? '').replace(',', '.'))
 
 // "faltaron 1.200" / "cuadró" / "sobraron 300", para contar cómo quedó un cierre.

@@ -70,7 +70,7 @@ test('inicial + entradas se muestran aparte y la venta solo mueve el disponible'
     const product = crearProductoSincronizado(ctx.queries, { name: 'Refresco', stock: 25 });
     ctx.db.prepare("UPDATE outbox SET status = 'synced'").run();
     const serverId = ctx.db.prepare('SELECT server_id FROM products WHERE id = ?').get(product.id).server_id;
-    ctx.queries.applyServerDayStock({ date: businessToday('America/Havana'), products: [
+    ctx.queries.applyServerDayStock({ date: businessToday(), products: [
       { id: serverId, opening_stock: 1, entries_stock: 24, current_stock: 25, tracked: true },
     ] });
 
@@ -90,7 +90,7 @@ test('las entradas locales pendientes se suman al resumen del servidor sin dupli
     const product = crearProductoSincronizado(ctx.queries, { name: 'Aceite', stock: 10 });
     ctx.db.prepare("UPDATE outbox SET status = 'synced'").run();
     const serverId = ctx.db.prepare('SELECT server_id FROM products WHERE id = ?').get(product.id).server_id;
-    ctx.queries.applyServerDayStock({ date: businessToday('America/Havana'), products: [
+    ctx.queries.applyServerDayStock({ date: businessToday(), products: [
       { id: serverId, opening_stock: 10, entries_stock: 4, current_stock: 10, tracked: true },
     ] });
 
@@ -101,7 +101,7 @@ test('las entradas locales pendientes se suman al resumen del servidor sin dupli
     assert.equal(row.current_stock, 21);
 
     ctx.db.prepare("UPDATE outbox SET status = 'synced'").run();
-    ctx.queries.applyServerDayStock({ date: businessToday('America/Havana'), products: [
+    ctx.queries.applyServerDayStock({ date: businessToday(), products: [
       { id: serverId, opening_stock: 10, entries_stock: 15, current_stock: 21, tracked: true },
     ] });
     row = ctx.queries.getDayStock().products.find((r) => r.id === product.id);
@@ -117,7 +117,7 @@ test('correcciones y anulaciones ajustan el disponible pero no son entradas', ()
     const product = crearProductoSincronizado(ctx.queries, { name: 'Café', stock: 20 });
     ctx.db.prepare("UPDATE outbox SET status = 'synced'").run();
     const serverId = ctx.db.prepare('SELECT server_id FROM products WHERE id = ?').get(product.id).server_id;
-    ctx.queries.applyServerDayStock({ date: businessToday('America/Havana'), products: [
+    ctx.queries.applyServerDayStock({ date: businessToday(), products: [
       { id: serverId, opening_stock: 20, entries_stock: 0, current_stock: 20, tracked: true },
     ] });
 
@@ -174,7 +174,7 @@ test('weighted over-sale stays clamped locally and a retry cannot subtract it tw
     const product = crearProductoSincronizado(ctx.queries, { name: 'Queso', stock: 2, unit: 'lb', track_stock: 1 });
     ctx.db.prepare("UPDATE outbox SET status = 'synced'").run();
     const serverId = ctx.db.prepare('SELECT server_id FROM products WHERE id = ?').get(product.id).server_id;
-    ctx.queries.applyServerDayStock({ date: businessToday('America/Havana'), products: [
+    ctx.queries.applyServerDayStock({ date: businessToday(), products: [
       { id: serverId, opening_stock: 2, current_stock: 2, tracked: true },
     ] });
 
@@ -196,7 +196,7 @@ test('las entradas de ayer no se arrastran al día de hoy', () => {
     const product = crearProductoSincronizado(ctx.queries, { name: 'Pan', stock: 10 });
     ctx.db.prepare("UPDATE outbox SET status = 'synced'").run();
     const serverId = ctx.db.prepare('SELECT server_id FROM products WHERE id = ?').get(product.id).server_id;
-    ctx.queries.applyServerDayStock({ date: businessToday('America/Havana'), products: [
+    ctx.queries.applyServerDayStock({ date: businessToday(), products: [
       { id: serverId, opening_stock: 10, entries_stock: 0, current_stock: 10, tracked: true },
     ] });
 
@@ -215,7 +215,7 @@ test('una entrada confirmada sigue contando si el resumen no se pudo refrescar',
     const product = crearProductoSincronizado(ctx.queries, { name: 'Aceite', stock: 10 });
     ctx.db.prepare("UPDATE outbox SET status = 'synced'").run();
     const serverId = ctx.db.prepare('SELECT server_id FROM products WHERE id = ?').get(product.id).server_id;
-    ctx.queries.applyServerDayStock({ date: businessToday('America/Havana'), products: [
+    ctx.queries.applyServerDayStock({ date: businessToday(), products: [
       { id: serverId, opening_stock: 10, entries_stock: 0, current_stock: 10, tracked: true },
     ] });
 
@@ -226,7 +226,7 @@ test('una entrada confirmada sigue contando si el resumen no se pudo refrescar',
     assert.equal(row.entries_stock, 5, 'la entrada confirmada no desaparece si falla el resumen');
 
     // Al bajar por fin el resumen confirmado queda cubierta y no se duplica.
-    ctx.queries.applyServerDayStock({ date: businessToday('America/Havana'), products: [
+    ctx.queries.applyServerDayStock({ date: businessToday(), products: [
       { id: serverId, opening_stock: 10, entries_stock: 5, current_stock: 15, tracked: true },
     ] });
     row = ctx.queries.getDayStock().products.find((r) => r.id === product.id);
@@ -241,13 +241,13 @@ test('una entrada pendiente creada antes del resumen no desaparece al confirmars
     const product = crearProductoSincronizado(ctx.queries, { name: 'Frijol', stock: 10 });
     ctx.db.prepare("UPDATE outbox SET status = 'synced'").run();
     const serverId = ctx.db.prepare('SELECT server_id FROM products WHERE id = ?').get(product.id).server_id;
-    ctx.queries.applyServerDayStock({ date: businessToday('America/Havana'), products: [
+    ctx.queries.applyServerDayStock({ date: businessToday(), products: [
       { id: serverId, opening_stock: 10, entries_stock: 0, current_stock: 10, tracked: true },
     ] });
 
     ctx.queries.updateProduct(product.id, { add_stock: 3 });
     // El resumen se refresca mientras la entrada sigue pendiente: no la cubre.
-    ctx.queries.applyServerDayStock({ date: businessToday('America/Havana'), products: [
+    ctx.queries.applyServerDayStock({ date: businessToday(), products: [
       { id: serverId, opening_stock: 10, entries_stock: 0, current_stock: 10, tracked: true },
     ] });
     // Y luego se confirma sin bajar otro resumen.
@@ -265,7 +265,7 @@ test('la transferencia del almacén a la tienda cuenta como entrada del día', (
     const product = crearProductoSincronizado(ctx.queries, { name: 'Azúcar', stock: 10 });
     ctx.db.prepare("UPDATE outbox SET status = 'synced'").run();
     const serverId = ctx.db.prepare('SELECT server_id FROM products WHERE id = ?').get(product.id).server_id;
-    ctx.queries.applyServerDayStock({ date: businessToday('America/Havana'), products: [
+    ctx.queries.applyServerDayStock({ date: businessToday(), products: [
       { id: serverId, opening_stock: 10, entries_stock: 0, current_stock: 10, tracked: true },
     ] });
 

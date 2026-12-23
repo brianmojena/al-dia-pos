@@ -34,7 +34,11 @@
 // Una sola zona para todo el despliegue: todos los negocios están en Cuba.
 // Si algún día hay tiendas en husos distintos, esto pasa a ser una columna de
 // users y el resto del archivo no cambia.
-const TIME_ZONE = process.env.SHOP_TIMEZONE || 'America/Havana';
+// Cuba no atrasó la hora en noviembre de 2026 y sigue en UTC−4 hasta el
+// 2027-11-07 (IANA 2026f). Los motores sin esa versión aplican UTC−5.
+// shortcut: UTC−4 fijo también antes de marzo de 2026; no hay datos tan viejos.
+const TIME_ZONE = process.env.SHOP_TIMEZONE ||
+  (Date.now() < Date.parse('2027-11-07T05:00:00Z') ? 'Etc/GMT+4' : 'America/Havana');
 
 const pad = (n) => String(n).padStart(2, '0');
 

@@ -1,5 +1,4 @@
-const { businessToday } = require('./businessDay');
-const HAVANA = 'America/Havana';
+const { businessToday, TIME_ZONE } = require('./businessDay');
 
 function validDayStock(value) {
   return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value.date)
@@ -21,7 +20,7 @@ function createdBusinessDate(value) {
   const instant = new Date(timestamp);
   if (!Number.isFinite(instant.getTime())) return null;
   return new Intl.DateTimeFormat('en-CA', {
-    timeZone: HAVANA, year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(instant);
 }
 
@@ -32,7 +31,7 @@ function createdBusinessDate(value) {
  * `localEntries` (optional) adds the merchandise this register received whose
  * entry has not reached the server yet — pending/syncing outbox rows — so the
  * day's entries stay live between sync passes without double counting. */
-function withDayStock(snapshot, products, date = businessToday(HAVANA), localEntries = null) {
+function withDayStock(snapshot, products, date = businessToday(), localEntries = null) {
   const hasSnapshotForToday = validDayStock(snapshot) && snapshot.date === date;
   const byServerId = hasSnapshotForToday
     ? new Map(snapshot.products.map((row) => [Number(row.id), row]))

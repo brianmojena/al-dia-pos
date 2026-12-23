@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { localSyncStatus, retrySync, resolveProductConflict } from '../lib/offlineClient.js'
+import { CUBA_ZONE } from '../lib/dates.js'
 import { isElectron } from '../lib/network.js'
 
 export default function OfflineStatus() {
@@ -30,7 +31,7 @@ export default function OfflineStatus() {
     <div role="status" className={`px-5 py-2.5 text-xs border-b flex flex-wrap items-center gap-2 ${status.conflicts ? 'bg-red-50 text-red-700 border-red-100' : 'bg-amber-50 text-amber-800 border-amber-100'}`}>
       <span className="flex-1">
         {!online ? 'Sin conexión. Puedes seguir trabajando con los datos de este dispositivo.' : !status.initialized ? 'Preparando los datos para trabajar sin conexión.' : `${status.pending || 0} cambios guardados pendientes de subir.`}
-        {status.lastSynced && <span className="ml-1">Última sincronización: {new Date(status.lastSynced).toLocaleString('es-ES')}.</span>}
+        {status.lastSynced && <span className="ml-1">Última sincronización: {new Date(status.lastSynced).toLocaleString('es-ES', { timeZone: CUBA_ZONE })}.</span>}
         {status.error && <span className="block mt-1">{status.error}</span>}
       </span>
       {online && status.problem?.kind === 'product' && status.problem.productId > 0 && (

@@ -32,7 +32,6 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import java.io.IOException
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import javax.inject.Inject
@@ -140,7 +139,7 @@ class PosRepository @Inject constructor(
         // being committed locally. Reposting its stable UUID resolves that ambiguity first.
         if (!syncPending(session, accountKey)) return@withLock
 
-        val todayInCuba = LocalDate.now(ZoneId.of(CUBA_ZONE)).format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val todayInCuba = LocalDate.now(cu.mypimes.pos.domain.Format.cubaZone).format(DateTimeFormatter.ISO_LOCAL_DATE)
         val salesResponse = api.sales(authorization, todayInCuba)
         if (!salesResponse.isSuccessful) throw responseException(salesResponse.code(), salesResponse.errorBody()?.string())
         val products = fetchCatalog(authorization, accountKey)
@@ -506,7 +505,6 @@ class PosRepository @Inject constructor(
         const val STATUS_REJECTED = "rejected"
         const val STATUS_BLOCKED = "blocked"
         const val STATUS_VOIDED = "voided"
-        private const val CUBA_ZONE = "America/Havana"
         private const val TAG = "PosRepository"
         private val UNCONFIRMED = setOf(STATUS_PENDING, STATUS_REJECTED, STATUS_BLOCKED)
     }

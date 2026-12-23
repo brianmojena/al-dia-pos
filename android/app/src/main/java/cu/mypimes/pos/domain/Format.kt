@@ -12,7 +12,11 @@ import kotlin.math.roundToLong
 
 /** Texto de dinero y fechas con el mismo tono que la web (es-ES, día del negocio en Cuba). */
 object Format {
-    val cubaZone: ZoneId = ZoneId.of("America/Havana")
+    // Cuba sigue en UTC−4 hasta el 2027-11-07 (IANA 2026f); un Android sin esa versión aplicaría UTC−5.
+    // shortcut: UTC−4 fijo también antes de marzo de 2026; no hay datos tan viejos.
+    val cubaZone: ZoneId = ZoneId.of(
+        if (Instant.now() < Instant.parse("2027-11-07T05:00:00Z")) "Etc/GMT+4" else "America/Havana",
+    )
     private val locale = Locale.forLanguageTag("es-ES")
 
     fun businessDate(): String = LocalDate.now(cubaZone).toString()

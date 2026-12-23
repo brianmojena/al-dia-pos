@@ -2,6 +2,7 @@ import { useLocalRefresh } from '../lib/useLocalRefresh.js'
 import { useState, useEffect, useRef } from 'react'
 import { ArrowLeftRight, Check, AlertTriangle, Pencil, CloudOff } from 'lucide-react'
 import { apiFetch } from '../lib/api'
+import { businessDate } from '../lib/offlineModel.js'
 import { newId } from '../lib/newId'
 import { formatDateTime } from '../lib/dates'
 import { accountLabel } from '../lib/accountLabel'
@@ -55,7 +56,7 @@ export default function Divisas() {
   const load = async () => {
     if (!isOwner) return
     try {
-      const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Havana' }).format(new Date())
+      const today = businessDate()
       const res = await apiFetch(`/api/currency-purchases?date=${today}`)
       const data = await res.json()
       if (res.ok && Array.isArray(data)) setRecent(data)

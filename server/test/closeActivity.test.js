@@ -2,14 +2,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { computeActivity } = require('../lib/closeActivity');
 
-// Enero: Cuba está en UTC-5 (sin horario de verano), así que 21:00 UTC = 16:00 local.
+// La tienda usa UTC-4 fijo hasta noviembre de 2027 (ver businessDay): 21:00 UTC = 17:00 local.
 const venta = (id, created_at, total, extra = {}) => ({ id, created_at, total, cash_received: null, received_at: null, ...extra });
-const close = { opened_at: '2026-01-10 13:00:00', closed_at: '2026-01-11 03:20:00' }; // 8:00 → 22:20 local
+const close = { opened_at: '2026-01-10 13:00:00', closed_at: '2026-01-11 03:20:00' }; // 9:00 → 23:20 local
 
 test('hueco entre ventas consecutivas, en hora local', () => {
   const r = computeActivity({ close, sales: [venta(1, '2026-01-10 15:00:00', 100), venta(2, '2026-01-10 21:00:00', 100)] });
-  assert.deepEqual(r.gaps, [{ from: '10:00', to: '16:00', minutes: 360 }]);
-  assert.deepEqual(r.hourly, [{ hour: 10, sales: 1, total: 100 }, { hour: 16, sales: 1, total: 100 }]);
+  assert.deepEqual(r.gaps, [{ from: '11:00', to: '17:00', minutes: 360 }]);
+  assert.deepEqual(r.hourly, [{ hour: 11, sales: 1, total: 100 }, { hour: 17, sales: 1, total: 100 }]);
   assert.equal(computeActivity({ close, sales: [venta(1, '2026-01-10 15:00:00', 1), venta(2, '2026-01-10 16:00:00', 1)] }).gaps.length, 0);
 });
 

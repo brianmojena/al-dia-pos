@@ -16,6 +16,7 @@ globalThis.BroadcastChannel = undefined
 const { apiFetch, setToken } = await import('./api.js')
 const { cacheUser } = await import('./offlineCache.js')
 const { syncOffline, startOfflineSync, localSyncStatus, retrySync, resolveProductConflict, handlesOffline, cacheCashCloseCorrection, refreshOfflineSnapshot } = await import('./offlineClient.js')
+const { businessDate } = await import('./offlineModel.js')
 const tokenFor = (shop, account = shop) => `x.${Buffer.from(JSON.stringify({ userId: shop, accountId: account })).toString('base64url')}.x`
 const login = (shop) => { setToken(tokenFor(shop)); cacheUser({ id: shop, email: `${shop}@test.local`, role: 'dueño', transfer_limit: null }) }
 const stateKey = (shop) => `mypimes_local_v1:${shop}:${shop}`
@@ -510,7 +511,7 @@ test('ciclo real del cliente: guardar, reabrir, sincronizar y recuperarse de fal
 
 test('la ruta de stock diario funciona offline para dueño y queda protegida para cajero', async () => {
   resetStore(); login(1); seed(); navigator.onLine = false
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Havana', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  const today = businessDate()
   const stored = stateAt(stateKey(1))
   stored.base.daily_stock = { date: today, products: [{ id: 10, opening_stock: 20, entries_stock: 3, current_stock: 20 }] }
   seedState(stateKey(1), stored)
@@ -530,7 +531,7 @@ test('la ruta de stock diario funciona offline para dueño y queda protegida par
 
 test('las entradas locales de la PWA (recibir y vender) cuadran offline y tras sincronizar', async () => {
   resetStore(); login(1); seed(); navigator.onLine = false
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Havana', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  const today = businessDate()
   const stored = stateAt(stateKey(1))
   stored.base.products[0].stock = 1
   stored.base.daily_stock = { date: today, products: [{ id: 10, opening_stock: 1, entries_stock: 0, current_stock: 1, tracked: true }] }
@@ -784,7 +785,7 @@ test('los gastos funcionan sin conexión: quedan en cola con su tasa y se suben 
   assert.equal(handlesOffline('/api/accounting/summary', 'GET'), true)
   assert.equal(handlesOffline('/api/accounting/expenses', 'GET'), true)
   assert.equal(handlesOffline('/api/accounting/year', 'GET'), false, 'la vista anual sigue necesitando red')
-  const month = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Havana', year: 'numeric', month: '2-digit' }).format(new Date())
+  const month = businessDate().slice(0, 7)
 
   const res = await write('/api/accounting/expenses', { method: 'USD', amount: 10, concept: 'Bolsas para pan', category: 'insumos' })
   assert.equal(res.status, 202)
