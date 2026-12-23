@@ -1,10 +1,10 @@
-import { parseServerDate } from './dates.js'
+import { parseServerDate, CUBA_ZONE } from './dates.js'
 
 const validStock = (value) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
 const dateInCuba = (value) => {
   const date = parseServerDate(value)
   return date ? new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'America/Havana', year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: CUBA_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(date) : ''
 }
 

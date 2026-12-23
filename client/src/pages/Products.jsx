@@ -11,6 +11,7 @@ import { accountLabel } from '../lib/accountLabel'
 import { UNITS, formatQty, priceSuffix, hasPack, formatPackStock } from '../lib/units'
 import { productDayStockValues } from '../lib/dailyStock'
 import { businessDate } from '../lib/offlineModel'
+import { CUBA_ZONE } from '../lib/dates'
 import BarcodeScanner from '../components/BarcodeScanner.jsx'
 import { localSyncStatus, syncOffline } from '../lib/offlineClient.js'
 
@@ -500,7 +501,7 @@ export default function Products() {
                       <span className={`font-bold text-sm ${qty < 0 ? 'text-red-600' : kind.color}`}>{qty > 0 ? '+' : ''}{qty}</span>
                     </div>
                     <p className="text-xs text-gray-400 mt-0.5 break-words">
-                      <span className={`font-semibold ${kind.color}`}>{kind.label}</span> · {Number(e.stock_before)} → {Number(e.stock_after)} · {e.account_email || 'cuenta desconocida'} · {new Date(String(e.created_at).replace(' ', 'T') + 'Z').toLocaleString()}
+                      <span className={`font-semibold ${kind.color}`}>{kind.label}</span> · {Number(e.stock_before)} → {Number(e.stock_after)} · {e.account_email || 'cuenta desconocida'} · {new Date(String(e.created_at).replace(' ', 'T') + 'Z').toLocaleString(undefined, { timeZone: CUBA_ZONE })}
                     </p>
                     {e.reason && <p className="text-xs text-gray-500 italic mt-0.5">«{e.reason}»</p>}
                     {!isElectron() && ['entrada', 'nuevo', 'importacion'].includes(e.kind || 'entrada') && qty > 0 && (

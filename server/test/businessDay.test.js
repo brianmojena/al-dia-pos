@@ -10,6 +10,11 @@ const { boundsForDate, startOfLocalDay, shopLocalDate, shopLocalTime } = require
 
 const HAVANA = 'America/Havana';
 
+test('en invierno de 2026-27 el día de Cuba sigue empezando a las 04:00 UTC', () => {
+  assert.deepEqual(boundsForDate('2026-12-22'), { start: '2026-12-22 04:00:00', end: '2026-12-23 04:00:00' });
+  assert.equal(shopLocalTime('2026-12-23 03:30:00'), '23:30');
+});
+
 // Reinterpreta un 'YYYY-MM-DD HH:MM:SS' UTC como hora de pared cubana.
 const enHoraDeCuba = (sqlUtc) =>
   new Intl.DateTimeFormat('en-CA', {
@@ -24,12 +29,12 @@ const duracionHoras = ({ start, end }) =>
 test('día del negocio', async (t) => {
   await t.test('el día empieza a medianoche en Cuba, no en UTC', async () => {
     // Invierno: Cuba está en UTC−5.
-    assert.equal(boundsForDate('2026-01-15').start, '2026-01-15 05:00:00');
+    assert.equal(boundsForDate('2026-01-15', HAVANA).start, '2026-01-15 05:00:00');
     // Verano: UTC−4.
-    assert.equal(boundsForDate('2026-06-15').start, '2026-06-15 04:00:00');
+    assert.equal(boundsForDate('2026-06-15', HAVANA).start, '2026-06-15 04:00:00');
 
     for (const fecha of ['2026-01-15', '2026-06-15', '2026-09-10']) {
-      assert.equal(enHoraDeCuba(boundsForDate(fecha).start), `${fecha}, 00:00`);
+      assert.equal(enHoraDeCuba(boundsForDate(fecha, HAVANA).start), `${fecha}, 00:00`);
     }
   });
 
@@ -49,14 +54,14 @@ test('día del negocio', async (t) => {
   await t.test('los días de cambio de horario duran 23 y 25 horas', async () => {
     // En Cuba el reloj se adelanta a las 00:00 del segundo domingo de marzo —
     // esa medianoche no existe, así que el día empieza a la 01:00.
-    const adelanto = boundsForDate('2026-03-08');
+    const adelanto = boundsForDate('2026-03-08', HAVANA);
     assert.equal(duracionHoras(adelanto), 23);
     assert.equal(enHoraDeCuba(adelanto.start), '2026-03-08, 01:00');
 
     // Y se atrasa el primer domingo de noviembre: ese día tiene 25 horas.
-    const atraso = boundsForDate('2026-11-01');
+    const atraso = boundsForDate('2025-11-02', HAVANA);
     assert.equal(duracionHoras(atraso), 25);
-    assert.equal(enHoraDeCuba(atraso.start), '2026-11-01, 00:00');
+    assert.equal(enHoraDeCuba(atraso.start), '2025-11-02, 00:00');
   });
 
   await t.test('los días son contiguos todo el año: ninguna venta se pierde ni se cuenta dos veces', async () => {
@@ -65,8 +70,8 @@ test('día del negocio', async (t) => {
       const hoy = new Date(cursor).toISOString().slice(0, 10);
       const manana = new Date(cursor + 86_400_000).toISOString().slice(0, 10);
       assert.equal(
-        boundsForDate(hoy).end,
-        boundsForDate(manana).start,
+        boundsForDate(hoy, HAVANA).end,
+        boundsForDate(manana, HAVANA).start,
         `el día ${hoy} debe terminar exactamente donde empieza ${manana}`
       );
       cursor += 86_400_000;

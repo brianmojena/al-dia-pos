@@ -10,7 +10,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 /**
  * Cómo fue el día de una caja, solo a partir de datos ya leídos (sin BD).
  * Es un indicio, no una prueba: describe, nunca concluye. Las horas son las de
- * la tienda (America/Havana vía businessDay, que respeta el horario de verano).
+ * la tienda (hora de Cuba vía businessDay).
  */
 function computeActivity({ close, sales = [], events = [], corrections = [], stockEntries = [], withdrawals = [], expenses = [] }) {
   const rows = sales

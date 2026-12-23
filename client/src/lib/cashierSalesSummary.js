@@ -1,9 +1,10 @@
 import { businessDate } from './offlineModel.js'
+import { operationNow } from './operationClock.js'
 import { paymentSplit } from './payment.js'
 
 // Resume exactamente la lista personal que recibe el historial del cajero.
 // sale.total ya está expresado en CUP incluso si el cobro fue en USD/EUR.
-export function summarizeCashierSales(sales, now = new Date()) {
+export function summarizeCashierSales(sales, now = operationNow()) {
   const rows = Array.isArray(sales) ? sales : []
   const today = businessDate(now)
   if (!today) return { count: 0, total: 0, pendingCount: 0 }
@@ -25,7 +26,7 @@ export function summarizeCashierSales(sales, now = new Date()) {
 // Cómo se repartió lo cobrado HOY entre las cuatro formas de pago, sobre la
 // misma lista personal del cajero (incluidas las ventas sin subir). Efectivo y
 // transferencia van en CUP; dólares y euros, en billetes sin convertir.
-export function summarizeCashierPayments(sales, now = new Date()) {
+export function summarizeCashierPayments(sales, now = operationNow()) {
   const rows = Array.isArray(sales) ? sales : []
   const today = businessDate(now)
   const totals = { cash: 0, transfer: 0, usd: 0, eur: 0 }

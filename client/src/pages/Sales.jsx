@@ -10,6 +10,7 @@ import { apiFetch, isElectron } from '../lib/api'
 import PaymentBadge from '../components/PaymentBadge'
 import { paymentSplit, offShopRate, fmtForeign } from '../lib/payment'
 import { formatDayLabel, formatTime } from '../lib/dates'
+import { operationNow } from '../lib/operationClock.js'
 import { shiftMonth, monthLabel, dayLabel, closeStatus } from '../lib/months'
 import { accountLabel } from '../lib/accountLabel'
 import { useAuth } from '../context/AuthContext'
@@ -113,7 +114,7 @@ function CashierSalesHistory() {
   )
 }
 
-export function CashierSalesSummary({ sales = [], now = new Date() }) {
+export function CashierSalesSummary({ sales = [], now = operationNow() }) {
   const { count, total, pendingCount } = summarizeCashierSales(sales, now)
   return (
     <div className="bg-white rounded-2xl shadow-sm px-5 py-4 mb-4" aria-label="Resumen de mis ventas de hoy">
@@ -141,7 +142,7 @@ export function CashierSalesSummary({ sales = [], now = new Date() }) {
 // Inicio. Solo lo ven los cajeros de las tiendas marcadas en el servidor
 // (user.cashier_day_breakdown). Los dólares y los euros van en billetes, sin
 // convertir: es lo que de verdad entró a la gaveta.
-export function CashierDayPayments({ sales = [], now = new Date() }) {
+export function CashierDayPayments({ sales = [], now = operationNow() }) {
   const payments = summarizeCashierPayments(sales, now)
   return (
     <div className="mb-4">

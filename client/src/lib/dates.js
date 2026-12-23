@@ -9,6 +9,11 @@
 // hora en la pantalla y a otra en el Excel del mes, que lo resuelve el
 // servidor (ver server/lib/businessDay.js). Solo se respeta la zona cuando el
 // texto la trae de verdad.
+// Cuba no atrasó la hora en noviembre de 2026 y sigue en UTC−4 hasta el
+// 2027-11-07 (IANA 2026f). Los motores sin esa versión aplican UTC−5.
+// shortcut: UTC−4 fijo también antes de marzo de 2026; no hay datos tan viejos.
+export const CUBA_ZONE = Date.now() < Date.parse('2027-11-07T05:00:00Z') ? 'Etc/GMT+4' : 'America/Havana'
+
 const TIENE_ZONA = /(Z|[+-]\d{2}:?\d{2})$/
 
 export const parseServerDate = (value) => {
@@ -19,14 +24,14 @@ export const parseServerDate = (value) => {
 }
 
 export const formatTime = (value) =>
-  parseServerDate(value)?.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) ?? '—'
+  parseServerDate(value)?.toLocaleTimeString('es-ES', { timeZone: CUBA_ZONE, hour: '2-digit', minute: '2-digit' }) ?? '—'
 
 export const formatDayLabel = (value) =>
   parseServerDate(value)?.toLocaleDateString('es-ES', {
-    weekday: 'long', day: 'numeric', month: 'long',
+    timeZone: CUBA_ZONE, weekday: 'long', day: 'numeric', month: 'long',
   }) ?? '—'
 
 export const formatDateTime = (value) =>
   parseServerDate(value)?.toLocaleString('es-ES', {
-    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+    timeZone: CUBA_ZONE, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
   }) ?? '—'

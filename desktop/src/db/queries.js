@@ -192,7 +192,7 @@ function pendingEntriesByProduct(db = getLocalDb(), { date = null } = {}) {
 function getDayStock(date) {
   const { businessToday } = require('../lib/businessDay');
   const { withDayStock } = require('../lib/dailyStock');
-  const today = businessToday('America/Havana');
+  const today = businessToday();
   const target = date || today;
   const products = listProducts();
   let snapshot = null;

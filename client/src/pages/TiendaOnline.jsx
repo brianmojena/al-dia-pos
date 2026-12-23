@@ -6,6 +6,7 @@ import {
 import { apiFetch } from '../lib/api'
 import { useLocalRefresh } from '../lib/useLocalRefresh.js'
 import { fmtMoney } from '../lib/fmt.js'
+import { CUBA_ZONE } from '../lib/dates'
 import { formatQty } from '../lib/units'
 
 /**
@@ -34,7 +35,7 @@ const STATUS_LABEL = {
 
 // "2026-11-09 14:33:21" (SQLite) → hora local, como el historial de entradas.
 const when = (value) => {
-  try { return new Date(String(value).replace(' ', 'T') + 'Z').toLocaleString() } catch { return String(value || '') }
+  try { return new Date(String(value).replace(' ', 'T') + 'Z').toLocaleString(undefined, { timeZone: CUBA_ZONE }) } catch { return String(value || '') }
 }
 
 // El server manda los items ya parseados (con el estado actual de cada

@@ -7,7 +7,8 @@ import { apiFetch } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import PaymentBadge from '../components/PaymentBadge'
 import ShopRatesCard from '../components/ShopRatesCard'
-import { formatTime, formatDateTime } from '../lib/dates'
+import { formatTime, formatDateTime, formatDayLabel } from '../lib/dates'
+import { operationNow } from '../lib/operationClock.js'
 import { newId } from '../lib/newId'
 import { WITHDRAWAL_KINDS, WITHDRAWAL_KIND_LABELS } from '../lib/payment.js'
 import { fmtMoney as fmt } from '../lib/fmt.js'
@@ -97,10 +98,7 @@ export default function Dashboard() {
     </div>
   )
 
-  const today = new Date()
-  const dateLabel = today.toLocaleDateString('es-ES', {
-    weekday: 'long', day: 'numeric', month: 'long',
-  })
+  const dateLabel = formatDayLabel(operationNow())
   // Las abiertas y sin tipo son las que el dueño todavía puede clasificar:
   // el aviso manda a Contabilidad, donde vive la clasificación.
   const unclassifiedWithdrawals = (data?.open_withdrawals || []).filter((w) => w.kind == null).length

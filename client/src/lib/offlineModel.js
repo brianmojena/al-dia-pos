@@ -1,14 +1,15 @@
 import { paymentSplit, purchaseSplit, purchaseCup, offShopRate, CURRENCIES, withdrawalSplit, withdrawalFields, WITHDRAWAL_METHODS, WITHDRAWAL_KINDS, classifyByMethod, expenseFields, expenseCup, EXPENSE_CATEGORIES } from './payment.js'
-import { parseServerDate } from './dates.js'
+import { parseServerDate, CUBA_ZONE } from './dates.js'
+import { operationNow } from './operationClock.js'
 import { isValidUnit, validQuantity, roundQty, lineTotal, lineUnits } from './units.js'
 import { dailyStockFor } from './dailyStock.js'
 
 export const emptyData = () => ({ products: [], sales: [], cash_closes: [], inventory_counts: [], currency_purchases: [], cash_withdrawals: [], expenses: [], rejected_sales: [], cashiers: [], current_period: null })
 export const CASH_CLOSE_COVERAGE_VERSION = 1
-export const businessDate = (value = new Date()) => {
+export const businessDate = (value = operationNow()) => {
   const date = value instanceof Date ? value : parseServerDate(value)
   if (!date) return ''
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Havana', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: CUBA_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
 }
 const normalize = (name) => String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
 const round = (n) => Math.round(n * 100) / 100
@@ -28,7 +29,7 @@ function addLocalEntry(data, productId, quantity, at) {
   const qty = Number(quantity)
   const id = Number(productId)
   if (!(qty > 0) || !Number.isFinite(id)) return
-  const date = businessDate(at || new Date().toISOString())
+  const date = businessDate(at || operationNow())
   if (!date) return
   data.local_entries ||= {}
   const day = (data.local_entries[date] ||= {})
