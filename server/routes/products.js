@@ -8,6 +8,7 @@ const { describeAccount } = require('../lib/account');
 const { stockChangeStatement } = require('../lib/stockLog');
 const { parseUnit, validQuantity, trackStockFor, roundQty, parsePack, parseBarcode, barcodeOwner } = require('../lib/units');
 const { dailyStock } = require('../lib/dailyStock');
+const { parseReceivedOn, recountedSince } = require('../lib/backdatedEntry');
 
 // Leer el catálogo lo necesita cualquiera que cobre: es la pantalla del POS.
 //
@@ -92,7 +93,7 @@ router.delete('/stock-entries/:id', requireOwner, asyncHandler(async (req, res) 
       : `Entrada #${entry.id} anulada`;
     await tx.execute({ sql: 'UPDATE products SET stock = ? WHERE id = ? AND user_id = ?', args: [after, product.id, req.userId] });
     await tx.execute({ sql: "UPDATE stock_entries SET kind = 'entrada_anulada' WHERE id = ? AND user_id = ?", args: [entry.id, req.userId] });
-    await tx.execute(stockChangeStatement({ userId: req.userId, product, before: product.stock, after, account, kind: 'correccion', reason }));
+    await tx.execute(stockChangeStatement({ userId: req.userId, product, before: product.stock, after, account, kind: 'correccion', reason, receivedOn: entry.received_on }));
     await tx.commit();
     res.json(shortfall > 0 ? { ok: true, adjusted: true, deducted: roundQty(current - after), shortfall } : { ok: true });
   } catch (error) { await tx.rollback().catch(() => {}); throw error; }
@@ -148,6 +149,12 @@ router.post('/', asyncHandler(async (req, res) => {
   }
   const catalogVisible = rawVisible === true || rawVisible === 1 || rawVisible === '1' ? 1 : 0;
 
+  if (req.body.received_on !== undefined && req.role !== 'dueño') {
+    return res.status(403).json({ error: 'Solo el dueño puede poner una fecha anterior' });
+  }
+  const { receivedOn, error: dateError } = parseReceivedOn(req.body.received_on);
+  if (dateError) return res.status(400).json({ error: dateError });
+
   if (!name || sale_price === undefined || sale_price === null || sale_price === '') {
     return res.status(400).json({ error: 'Nombre y precio de venta son requeridos' });
   }
@@ -202,6 +209,9 @@ router.post('/', asyncHandler(async (req, res) => {
   // Un producto por peso nace SIN control de stock salvo que se pida: lo común
   // en una bodega es pesar y cobrar sin contar las libras que quedan.
   const trackStock = trackStockFor(unit, req.body.track_stock, 0);
+  if (receivedOn && !(trackStock && Number(stock) > 0)) {
+    return res.status(400).json({ error: 'Para poner una fecha anterior hay que indicar la cantidad que llegó' });
+  }
   const insertResult = await db.execute({
     sql: `INSERT INTO products
             (user_id, name, purchase_price, sale_price, stock, unit, track_stock, pack_size, pack_price,
@@ -226,6 +236,7 @@ router.post('/', asyncHandler(async (req, res) => {
       after: storedStock,
       account,
       kind: 'nuevo',
+      receivedOn,
     });
     if (logStatement) await db.execute(logStatement);
   }
@@ -474,6 +485,19 @@ router.put('/:id', asyncHandler(async (req, res) => {
       await tx.rollback();
       return res.status(400).json({ error: 'Al quitar la unidad de medida hay que poner el stock en piezas enteras' });
     }
+    // Se valida después del recibo: un reintento pasada la medianoche no debe fallar.
+    const { receivedOn, error: dateError } = parseReceivedOn(req.body.received_on);
+    if (dateError || (receivedOn && !(addedQty > 0))) {
+      await tx.rollback();
+      return res.status(400).json({ error: dateError || 'Para poner una fecha anterior hay que indicar la cantidad que llegó' });
+    }
+    if (receivedOn && await recountedSince(tx, req.userId, existing.id, receivedOn)) {
+      await tx.rollback();
+      return res.status(409).json({
+        code: 'already_counted',
+        error: 'Este producto se contó o se corrigió el mismo día o después de esa fecha, así que esa mercancía puede estar ya sumada. Si de verdad falta, corrige el stock o el arqueo.',
+      });
+    }
 
     // Solo se escribe lo que vino en la petición. Antes el UPDATE reescribía
     // el stock con el valor leído fuera de la transacción: una venta cobrada
@@ -534,9 +558,9 @@ router.put('/:id', asyncHandler(async (req, res) => {
     if (addedQty > 0) {
       await tx.execute({
         sql: `INSERT INTO stock_entries
-                (user_id, product_id, product_name, quantity, stock_before, stock_after, account_id, account_email)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [req.userId, existing.id, name ?? existing.name, addedQty, Number(existing.stock), after, account.id, account.email],
+                (user_id, product_id, product_name, quantity, stock_before, stock_after, account_id, account_email, received_on)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [req.userId, existing.id, name ?? existing.name, addedQty, Number(existing.stock), after, account.id, account.email, receivedOn],
       });
     }
 

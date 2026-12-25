@@ -31,7 +31,7 @@ async function dailyStock(tx, userId, date = businessToday()) {
   })).rows;
   const sales = await tx.execute({ sql: `SELECT i.product_id, i.quantity, i.pack_size, i.stock_delta FROM sales s JOIN sale_items i ON i.sale_id = s.id
     WHERE s.user_id = ? AND datetime(s.created_at) >= datetime(?) AND datetime(s.created_at) < datetime(?) AND i.product_id IS NOT NULL`, args: [userId, start, end] });
-  const entries = await tx.execute({ sql: `SELECT product_id, stock_before, stock_after, kind, quantity FROM stock_entries
+  const entries = await tx.execute({ sql: `SELECT product_id, stock_before, stock_after, kind, quantity, received_on FROM stock_entries
     WHERE user_id = ? AND datetime(created_at) >= datetime(?) AND datetime(created_at) < datetime(?) AND product_id IS NOT NULL`, args: [userId, start, end] });
   const transfers = await tx.execute({ sql: `SELECT product_id, quantity, direction FROM warehouse_transfers
     WHERE user_id = ? AND datetime(created_at) >= datetime(?) AND datetime(created_at) < datetime(?) AND product_id IS NOT NULL`, args: [userId, start, end] });
@@ -71,16 +71,23 @@ async function dailyStock(tx, userId, date = businessToday()) {
     if (soldAt == null || soldAt < startMs || soldAt >= endMs) continue;
     for (const item of before.items || []) if (item.product_id != null) addSaleLine(item);
   }
-  for (const row of entries.rows) add(row.product_id, Number(row.stock_after) - Number(row.stock_before));
+  // Lo anotado hoy que llegó un día anterior ya estaba al amanecer: forma parte
+  // del stock inicial, no es movimiento ni entrada de hoy.
+  const kindOf = (row) => (row.kind == null || row.kind === '' ? 'entrada' : String(row.kind));
+  const arrivedEarlier = (row) => row.received_on != null && row.received_on < date;
+  const todayEntries = entries.rows.filter((row) => !arrivedEarlier(row));
+  const hadStockEarlier = new Set(entries.rows
+    .filter((row) => arrivedEarlier(row) && ENTRY_KINDS.has(kindOf(row)))
+    .map((row) => Number(row.product_id)));
+  for (const row of todayEntries) add(row.product_id, Number(row.stock_after) - Number(row.stock_before));
   // Mercancía recibida hoy, aparte del ajuste de apertura: es lo que el dueño
   // quiere ver sumado a la base del día. Se acumula por producto para soportar
   // varias entradas (a mano, alta de producto nuevo e importación). Solo cuenta
   // lo que suma stock: una importación que reemplaza a la baja es un ajuste,
   // igual que una corrección, no mercancía que llegó.
   const entriesByProduct = new Map();
-  for (const row of entries.rows) {
-    const kind = row.kind == null || row.kind === '' ? 'entrada' : String(row.kind);
-    if (!ENTRY_KINDS.has(kind)) continue;
+  for (const row of todayEntries) {
+    if (!ENTRY_KINDS.has(kindOf(row))) continue;
     const quantity = Number(row.quantity);
     if (!(quantity > 0)) continue;
     const id = Number(row.product_id);
@@ -108,6 +115,8 @@ async function dailyStock(tx, userId, date = businessToday()) {
       const tracked = Number(product.track_stock) === 1;
       const createdAtMs = timestampMs(product.created_at);
       const createdToday = createdAtMs != null && createdAtMs >= startMs && createdAtMs < endMs;
+      // Un producto dado de alta hoy con mercancía de antes no amaneció en cero.
+      const startsAtZero = createdToday && !hadStockEarlier.has(Number(product.id));
       const current = Number(product.stock) || 0;
       const rawOpening = Math.round((current - (delta.get(Number(product.id)) || 0)) * 1000) / 1000;
       const ambiguousLegacy = ambiguousLegacyProducts.has(Number(product.id));
@@ -119,11 +128,11 @@ async function dailyStock(tx, userId, date = businessToday()) {
         : invalidNegativeOpening ? 'La reconstrucción produce un stock inicial negativo' : null;
       return {
         id: Number(product.id),
-        opening_stock: !tracked ? null : createdToday ? 0 : openingReason ? null : rawOpening,
+        opening_stock: !tracked ? null : startsAtZero ? 0 : openingReason ? null : rawOpening,
         entries_stock: tracked ? round3(entriesByProduct.get(Number(product.id)) || 0) : 0,
         current_stock: tracked ? current : 0,
         tracked,
-        ...(tracked && openingReason && !createdToday ? { opening_stock_reason: openingReason } : {}),
+        ...(tracked && openingReason && !startsAtZero ? { opening_stock_reason: openingReason } : {}),
       };
     }),
   };

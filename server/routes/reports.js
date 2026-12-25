@@ -71,12 +71,14 @@ async function daySummaries(db, userId, bounds) {
     args: [userId, bounds.start, bounds.end],
   });
   const stockMovesResult = await db.execute({
-    sql: `SELECT 'stock_entry' AS type, created_at FROM stock_entries WHERE user_id = ? AND created_at >= ? AND created_at < ?
+    sql: `SELECT 'stock_entry' AS type, created_at, received_on FROM stock_entries WHERE user_id = ?
+            AND ((received_on IS NULL AND created_at >= ? AND created_at < ?) OR (received_on >= ? AND received_on < ?))
           UNION ALL
-          SELECT 'transfer' AS type, created_at FROM warehouse_transfers WHERE user_id = ? AND created_at >= ? AND created_at < ?
+          SELECT 'transfer' AS type, created_at, NULL FROM warehouse_transfers WHERE user_id = ? AND created_at >= ? AND created_at < ?
           UNION ALL
-          SELECT 'warehouse_change' AS type, created_at FROM warehouse_changes WHERE user_id = ? AND created_at >= ? AND created_at < ?`,
-    args: [userId, bounds.start, bounds.end, userId, bounds.start, bounds.end, userId, bounds.start, bounds.end],
+          SELECT 'warehouse_change' AS type, created_at, NULL FROM warehouse_changes WHERE user_id = ? AND created_at >= ? AND created_at < ?`,
+    args: [userId, bounds.start, bounds.end, shopLocalDate(bounds.start), shopLocalDate(bounds.end),
+           userId, bounds.start, bounds.end, userId, bounds.start, bounds.end],
   });
 
   const byDate = new Map();
@@ -126,7 +128,7 @@ async function daySummaries(db, userId, bounds) {
   }
 
   for (const row of stockMovesResult.rows) {
-    const date = shopLocalDate(row.created_at);
+    const date = row.received_on || shopLocalDate(row.created_at);
     if (!date) continue;
     const d = dayFor(date);
     d.stock_moves += 1;

@@ -9,7 +9,7 @@ import {
 import { apiFetch, isElectron } from '../lib/api'
 import PaymentBadge from '../components/PaymentBadge'
 import { paymentSplit, offShopRate, fmtForeign } from '../lib/payment'
-import { formatDayLabel, formatTime } from '../lib/dates'
+import { formatDayLabel, formatTime, formatDateTime } from '../lib/dates'
 import { operationNow } from '../lib/operationClock.js'
 import { shiftMonth, monthLabel, dayLabel, closeStatus } from '../lib/months'
 import { accountLabel } from '../lib/accountLabel'
@@ -575,6 +575,7 @@ function StockMovements({ date, refreshKey }) {
             stock_before: e.stock_before,
             stock_after: e.stock_after,
             reason: e.reason,
+            received_on: e.received_on,
             time: e.time,
             account_email: e.account_email,
             created_at: e.created_at,
@@ -653,7 +654,7 @@ function StockMovements({ date, refreshKey }) {
                 : m.item_name}
             </p>
             <p className="text-xs text-gray-400 mt-0.5">
-              {m.time}
+              {m.received_on ? `Anotado después, el ${formatDateTime(m.created_at)}` : m.time}
               {accountLabel(m.account_email) && (
                 <span className="text-gray-300"> · {accountLabel(m.account_email)}</span>
               )}

@@ -202,7 +202,13 @@ router.get('/day', asyncHandler(async (req, res) => {
   const [sales, transfers, stockEntries, purchases, closesResult, withdrawalsResult, warehouseChangesResult] = await Promise.all([
     query('sales', 'ORDER BY created_at DESC, id DESC'),
     query('warehouse_transfers', 'ORDER BY created_at DESC, id DESC'),
-    query('stock_entries', 'ORDER BY created_at DESC, id DESC'),
+    // La mercancía anotada después sale en el día en que llegó.
+    db.execute({
+      sql: `SELECT * FROM stock_entries WHERE user_id = ?
+              AND (received_on = ? OR (received_on IS NULL AND created_at >= ? AND created_at < ?))
+            ORDER BY created_at DESC, id DESC`,
+      args: [req.userId, date, start, end],
+    }),
     query('currency_purchases', 'ORDER BY created_at DESC, id DESC'),
     db.execute({
       sql: `SELECT id, closed_at AS created_at, difference, sales_count, account_email

@@ -514,6 +514,8 @@ async function initDb() {
     // unidades que vuelven al anular una venta. reason es el motivo opcional.
     "ALTER TABLE stock_entries ADD COLUMN kind TEXT NOT NULL DEFAULT 'entrada'",
     'ALTER TABLE stock_entries ADD COLUMN reason TEXT',
+    // Día en que llegó la mercancía si se anotó después; NULL = el mismo día.
+    'ALTER TABLE stock_entries ADD COLUMN received_on TEXT',
     // Un cierre recalculado por una corrección: cuándo y cuánto había dado
     // originalmente (se fija la primera vez y no se vuelve a tocar).
     'ALTER TABLE cash_closes ADD COLUMN corrected_at TEXT',
