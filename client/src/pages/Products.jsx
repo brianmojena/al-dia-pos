@@ -1,6 +1,6 @@
 import { useLocalRefresh } from '../lib/useLocalRefresh.js'
 import { useBusinessDayRefresh } from '../lib/useBusinessDayRefresh.js'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Pencil, Trash2, X, Package, ClipboardCheck, Upload, Info, AlertTriangle, ScanLine, PackagePlus } from 'lucide-react'
 import { apiFetch, isElectron } from '../lib/api'
@@ -11,7 +11,9 @@ import { accountLabel } from '../lib/accountLabel'
 import { UNITS, formatQty, priceSuffix, hasPack, formatPackStock } from '../lib/units'
 import { productDayStockValues } from '../lib/dailyStock'
 import { businessDate } from '../lib/offlineModel'
-import { CUBA_ZONE } from '../lib/dates'
+import { CUBA_ZONE, receivedDayOptions, formatReceivedOn } from '../lib/dates'
+import { networkFetch } from '../lib/network.js'
+import { newId } from '../lib/newId.js'
 import BarcodeScanner from '../components/BarcodeScanner.jsx'
 import { localSyncStatus, syncOffline } from '../lib/offlineClient.js'
 
@@ -25,7 +27,7 @@ const dayStockLabel = (value, product) => {
   if (value == null || !Number.isFinite(Number(value))) return '—'
   return hasPack(product) ? formatPackStock(value, product.pack_size) : formatQty(value, product.unit)
 }
-const EMPTY = { name: '', barcode: '', purchase_price: '', sale_price: '', stock: '', unit: '', track_stock: false, add_stock: '', stock_reason: '', pack_size: '', pack_price: '', pack_cost: '', pack_on: false, stock_packs: '', stock_loose: '', add_stock_packs: '', add_stock_loose: '', catalog_visible: false }
+const EMPTY = { name: '', barcode: '', purchase_price: '', sale_price: '', stock: '', unit: '', track_stock: false, add_stock: '', received_on: '', stock_reason: '', pack_size: '', pack_price: '', pack_cost: '', pack_on: false, stock_packs: '', stock_loose: '', add_stock_packs: '', add_stock_loose: '', catalog_visible: false }
 
 // Cada movimiento del registro de stock: mercancía recibida, stock puesto a
 // mano por la cuenta principal o unidades que volvieron al anular una venta.
@@ -59,6 +61,8 @@ export default function Products() {
   // que ya le pertenece al código escaneado (si lo hay).
   const [scanning,     setScanning]     = useState(false)
   const [barcodeRival, setBarcodeRival] = useState(null)
+  // Id del guardado con fecha atrasada: reintentar lo mismo no suma dos veces.
+  const backdateOp = useRef(null)
 
   const load = async () => {
     try {
@@ -135,6 +139,7 @@ export default function Products() {
       unit: p.unit || '',
       track_stock: !p.unit || Number(p.track_stock) === 1,
       add_stock: '',
+      received_on: '',
       stock_reason: '',
       pack_size: p.pack_size || '',
       pack_price: p.pack_price || '',
@@ -150,7 +155,7 @@ export default function Products() {
     setBarcodeRival(null)
     setShowForm(true)
   }
-  const closeForm = () => { setShowForm(false); setEditing(null); setForm(EMPTY); setFormError(''); setBarcodeRival(null) }
+  const closeForm = () => { backdateOp.current = null; setShowForm(false); setEditing(null); setForm(EMPTY); setFormError(''); setBarcodeRival(null) }
 
   const [showEntries, setShowEntries] = useState(false)
   const [entries, setEntries] = useState(null)
@@ -195,6 +200,12 @@ export default function Products() {
 
   // La cuenta principal cambió el stock a mano: se le pide (opcional) el motivo.
   const stockChanged = !!editing && isOwner && !addPreview && effectiveStock !== Number(editing.stock)
+
+  // Una sola condición para mostrar el campo y para mandarlo: una fecha elegida
+  // y luego ocultada no se envía.
+  const canBackdate = isOwner && !isElectron() && (!form.unit || !!form.track_stock)
+    && (editing ? addPreview > 0 : effectiveStock > 0)
+  const receivedOn = canBackdate ? form.received_on : ''
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -270,10 +281,33 @@ export default function Products() {
       ...(!isElectron() && { catalog_visible: !!form.catalog_visible }),
     }
     try {
-      const res = await apiFetch(editing ? `/api/products/${editing.id}` : '/api/products', {
-        method: editing ? 'PUT' : 'POST',
-        body: JSON.stringify(body),
-      })
+      const path = editing ? `/api/products/${editing.id}` : '/api/products'
+      const method = editing ? 'PUT' : 'POST'
+      let res
+      if (receivedOn) {
+        // Sin cola offline: el servidor tiene que comprobar que no se haya
+        // contado ya, con todo lo pendiente de este dispositivo subido.
+        await syncOffline()
+        const status = await localSyncStatus()
+        if (status.pending || status.error || !status.initialized || editing?.id < 0) {
+          setFormError('Sincroniza los cambios pendientes antes de poner una fecha anterior.')
+          return
+        }
+        const dated = { ...body, received_on: receivedOn }
+        if (editing) {
+          const key = `${editing.id}:${JSON.stringify(dated)}`
+          if (backdateOp.current?.key !== key) backdateOp.current = { key, id: newId() }
+          dated.operation_id = backdateOp.current.id
+        }
+        try {
+          res = await networkFetch(path, { method, body: JSON.stringify(dated), preserveSession: true })
+        } catch (_) {
+          setFormError('No se pudo confirmar si se guardó. Revisa la conexión y mira «Movimientos de stock» antes de repetir.')
+          return
+        }
+      } else {
+        res = await apiFetch(path, { method, body: JSON.stringify(body) })
+      }
       const data = await res.json().catch(() => ({}))
       // Antes la respuesta no se miraba: si el guardado fallaba, el formulario
       // se cerraba igual y parecía que el producto se había creado.
@@ -285,6 +319,8 @@ export default function Products() {
       if (data.merged) {
         setNotice(`«${data.name}» ya existía, así que no se creó otro. Se mantienen su precio y su stock.`)
       }
+      // Ya está guardado en el servidor: si no baja ahora, no es un fallo del guardado.
+      if (receivedOn) await syncOffline().catch(() => setNotice('Se guardó, pero la lista todavía no se pudo actualizar.'))
       await load()
       closeForm()
     } catch (_) {
@@ -501,7 +537,7 @@ export default function Products() {
                       <span className={`font-bold text-sm ${qty < 0 ? 'text-red-600' : kind.color}`}>{qty > 0 ? '+' : ''}{qty}</span>
                     </div>
                     <p className="text-xs text-gray-400 mt-0.5 break-words">
-                      <span className={`font-semibold ${kind.color}`}>{kind.label}</span> · {Number(e.stock_before)} → {Number(e.stock_after)} · {e.account_email || 'cuenta desconocida'} · {new Date(String(e.created_at).replace(' ', 'T') + 'Z').toLocaleString(undefined, { timeZone: CUBA_ZONE })}
+                      <span className={`font-semibold ${kind.color}`}>{kind.label}</span> · {Number(e.stock_before)} → {Number(e.stock_after)} · {e.account_email || 'cuenta desconocida'} · {new Date(String(e.created_at).replace(' ', 'T') + 'Z').toLocaleString(undefined, { timeZone: CUBA_ZONE })}{e.received_on ? ` · llegó el ${formatReceivedOn(e.received_on)}` : ''}
                     </p>
                     {e.reason && <p className="text-xs text-gray-500 italic mt-0.5">«{e.reason}»</p>}
                     {!isElectron() && ['entrada', 'nuevo', 'importacion'].includes(e.kind || 'entrada') && qty > 0 && (
@@ -783,6 +819,22 @@ export default function Products() {
                   {addPreview > 0 && (
                     <p className="text-xs text-gray-400 mt-1.5">
                       Quedará en {hasPack_ ? formatPackStock(effectiveStock + addPreview, Number(form.pack_size)) : Math.round((effectiveStock + addPreview) * 1000) / 1000}{form.unit ? ` ${form.unit}` : ''}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {canBackdate && (
+                <div>
+                  <label htmlFor="received_on" className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5 block">
+                    ¿Qué día llegó?
+                  </label>
+                  <select id="received_on" {...field('received_on')} className={`${field('received_on').className} min-h-11 bg-white`}>
+                    {receivedDayOptions(businessDate()).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                  {receivedOn && (
+                    <p className="text-xs text-gray-400 mt-1.5">
+                      Se suma al stock de ahora y queda anotado en ese día. Necesita conexión.
                     </p>
                   )}
                 </div>

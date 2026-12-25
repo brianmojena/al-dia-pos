@@ -35,3 +35,18 @@ export const formatDateTime = (value) =>
   parseServerDate(value)?.toLocaleString('es-ES', {
     timeZone: CUBA_ZONE, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
   }) ?? '—'
+
+// Fechas de calendario ('YYYY-MM-DD', sin hora): se calculan y formatean en UTC
+// para que la zona del dispositivo no las corra un día.
+const calendarDate = (value) => new Date(`${value}T00:00:00Z`)
+
+/** Días que se pueden elegir como llegada de mercancía: hoy y los 3 anteriores. */
+export const receivedDayOptions = (today) => [{ value: '', label: 'Hoy' }, ...[1, 2, 3].map((back) => {
+  const date = calendarDate(today)
+  date.setUTCDate(date.getUTCDate() - back)
+  const label = date.toLocaleDateString('es-ES', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')
+  return { value: date.toISOString().slice(0, 10), label: back === 1 ? `Ayer, ${label}` : label }
+})]
+
+export const formatReceivedOn = (value) =>
+  calendarDate(value).toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'short' })
